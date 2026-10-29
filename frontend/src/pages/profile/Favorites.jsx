@@ -1,0 +1,361 @@
+import {
+  ArrowRight,
+  Heart,
+  RefreshCw,
+  Star,
+  Trophy,
+  User,
+  Users,
+} from "lucide-react";
+import { useState } from "react";
+import { useAuth } from "../../context/AuthContext";
+
+const Favorites = () => {
+  const { user } = useAuth();
+
+  const [activeTab, setActiveTab] = useState("matches");
+  const [loading, setLoading] = useState(false);
+
+  const favorites = {
+    matches: user?.favorites?.matches || [],
+    players: user?.favorites?.players || [],
+    teams: user?.favorites?.teams || [],
+  };
+
+  const tabs = [
+    {
+      id: "matches",
+      label: "Matches",
+      icon: Trophy,
+      count: favorites.matches.length,
+    },
+    {
+      id: "players",
+      label: "Players",
+      icon: User,
+      count: favorites.players.length,
+    },
+    {
+      id: "teams",
+      label: "Teams",
+      icon: Users,
+      count: favorites.teams.length,
+    },
+  ];
+
+  const handleRefresh = async () => {
+    setLoading(true);
+
+    await new Promise((resolve) =>
+      setTimeout(resolve, 500)
+    );
+
+    setLoading(false);
+  };
+
+  const currentItems = favorites[activeTab];
+
+  return (
+    <main className="min-h-[calc(100vh-160px)] bg-slate-50">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+
+        {/* Header */}
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+
+          <div>
+
+            <div className="mb-2 flex items-center gap-2">
+              <Heart className="h-6 w-6 text-red-500" />
+
+              <span className="text-sm font-semibold uppercase tracking-wider text-red-500">
+                Personal Library
+              </span>
+            </div>
+
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+              Favorites
+            </h1>
+
+            <p className="mt-2 text-slate-500">
+              Keep track of your favorite matches, players and teams.
+            </p>
+
+          </div>
+
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-300 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${
+                loading ? "animate-spin" : ""
+              }`}
+            />
+
+            Refresh
+          </button>
+
+        </div>
+
+        {/* Summary */}
+        <section className="mb-6 grid gap-4 sm:grid-cols-3">
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+
+            <div className="flex items-center justify-between">
+
+              <div>
+                <p className="text-sm text-slate-500">
+                  Favorite Matches
+                </p>
+
+                <p className="mt-2 text-3xl font-bold text-slate-900">
+                  {favorites.matches.length}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-blue-50 p-3">
+                <Trophy className="h-5 w-5 text-blue-600" />
+              </div>
+
+            </div>
+
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+
+            <div className="flex items-center justify-between">
+
+              <div>
+                <p className="text-sm text-slate-500">
+                  Favorite Players
+                </p>
+
+                <p className="mt-2 text-3xl font-bold text-slate-900">
+                  {favorites.players.length}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-purple-50 p-3">
+                <User className="h-5 w-5 text-purple-600" />
+              </div>
+
+            </div>
+
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+
+            <div className="flex items-center justify-between">
+
+              <div>
+                <p className="text-sm text-slate-500">
+                  Favorite Teams
+                </p>
+
+                <p className="mt-2 text-3xl font-bold text-slate-900">
+                  {favorites.teams.length}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-green-50 p-3">
+                <Users className="h-5 w-5 text-green-600" />
+              </div>
+
+            </div>
+
+          </div>
+
+        </section>
+
+        {/* Favorites Container */}
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+
+          {/* Tabs */}
+          <div className="border-b border-slate-200">
+
+            <div className="flex overflow-x-auto">
+
+              {tabs.map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex min-w-fit items-center gap-2 border-b-2 px-5 py-4 text-sm font-semibold transition ${
+                      active
+                        ? "border-blue-600 text-blue-600"
+                        : "border-transparent text-slate-500 hover:text-slate-900"
+                    }`}
+                  >
+
+                    <Icon className="h-4 w-4" />
+
+                    {tab.label}
+
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs ${
+                        active
+                          ? "bg-blue-50 text-blue-600"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+
+                  </button>
+                );
+              })}
+
+            </div>
+
+          </div>
+
+          {/* Content */}
+          {currentItems.length === 0 ? (
+            <div className="flex min-h-96 flex-col items-center justify-center px-6 text-center">
+
+              <div className="mb-5 rounded-full bg-slate-100 p-5">
+                <Heart className="h-9 w-9 text-slate-300" />
+              </div>
+
+              <h2 className="text-xl font-bold text-slate-900">
+                No favorite{" "}
+                {activeTab === "matches"
+                  ? "matches"
+                  : activeTab === "players"
+                  ? "players"
+                  : "teams"}
+              </h2>
+
+              <p className="mt-2 max-w-lg text-sm leading-6 text-slate-500">
+                Add{" "}
+                {activeTab === "matches"
+                  ? "matches"
+                  : activeTab === "players"
+                  ? "players"
+                  : "teams"}{" "}
+                to your favorites and they will appear here.
+              </p>
+
+              <a
+                href={
+                  activeTab === "matches"
+                    ? "/matches"
+                    : activeTab === "players"
+                    ? "/players"
+                    : "/teams"
+                }
+                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-blue-700"
+              >
+                Explore{" "}
+                {activeTab === "matches"
+                  ? "Matches"
+                  : activeTab === "players"
+                  ? "Players"
+                  : "Teams"}
+
+                <ArrowRight className="h-4 w-4" />
+              </a>
+
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+
+              {currentItems.map((item, index) => (
+                <div
+                  key={`${item}-${index}`}
+                  className="flex items-center justify-between gap-4 p-5 transition hover:bg-slate-50 sm:p-6"
+                >
+
+                  <div className="flex min-w-0 items-center gap-4">
+
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50">
+
+                      {activeTab === "matches" && (
+                        <Trophy className="h-5 w-5 text-blue-600" />
+                      )}
+
+                      {activeTab === "players" && (
+                        <User className="h-5 w-5 text-purple-600" />
+                      )}
+
+                      {activeTab === "teams" && (
+                        <Users className="h-5 w-5 text-green-600" />
+                      )}
+
+                    </div>
+
+                    <div className="min-w-0">
+
+                      <p className="truncate font-bold text-slate-900">
+                        {item}
+                      </p>
+
+                      <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
+
+                        <Star className="h-3.5 w-3.5 fill-current text-amber-400" />
+
+                        <span>
+                          Saved to favorites
+                        </span>
+
+                      </div>
+
+                    </div>
+
+                  </div>
+
+                  <button
+                    type="button"
+                    className="shrink-0 rounded-xl border border-slate-200 bg-white p-2.5 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-500"
+                    title="Remove from favorites"
+                  >
+                    <Heart className="h-4 w-4 fill-current" />
+                  </button>
+
+                </div>
+              ))}
+
+            </div>
+          )}
+
+        </section>
+
+        {/* Information */}
+        <section className="mt-6 rounded-2xl border border-blue-100 bg-blue-50 p-5">
+
+          <div className="flex items-start gap-3">
+
+            <Star className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
+
+            <div>
+
+              <h3 className="font-bold text-blue-900">
+                Your Favorites
+              </h3>
+
+              <p className="mt-1 text-sm leading-6 text-blue-800">
+                Favorite matches, players and teams are associated
+                with your account and can be used for personalized
+                notifications and cricket updates.
+
+              </p>
+
+            </div>
+
+          </div>
+
+        </section>
+
+      </div>
+    </main>
+  );
+};
+
+export default Favorites;

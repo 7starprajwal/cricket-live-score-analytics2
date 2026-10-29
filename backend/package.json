@@ -1,0 +1,40 @@
+{
+  "name": "cricket-analytics-backend",
+  "version": "1.0.0",
+  "description": "Cricket Analytics Platform Backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "test": "node --test --test-force-exit \"tests/**/*.test.js\""
+  },
+  "keywords": [
+    "cricket",
+    "analytics",
+    "api",
+    "node",
+    "express",
+    "mongodb"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "adm-zip": "^0.6.1",
+    "axios": "^1.12.2",
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.2",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.2.1",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^8.18.0",
+    "morgan": "^1.10.0",
+    "node-cache": "^5.1.2",
+    "nodemailer": "^10.0.16"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
+  }
+}

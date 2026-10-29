@@ -1,0 +1,49 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+**/node_modules/
+.venv/
+venv/
+
+# Build files
+dist/
+build/
+coverage/
+
+# Logs and caches
+*.log
+__pycache__/
+*.py[cod]
+
+# Local databases
+*.sqlite
+*.db
+
+# Editor and OS files
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Project archives (keep local; do not upload)
+*.zip
+
+# Python virtual environments
+**/.venv/
+**/venv/
+
+# Local debug output
+scorecard-debug.json
+
+# Large historical cricket archives
+ml/data/raw/cricsheet/*.zip
+
+# Local diagnostic output
+scorecard-debug.json
+
+# Allow safe environment templates
+!.env.example
+!**/.env.example
