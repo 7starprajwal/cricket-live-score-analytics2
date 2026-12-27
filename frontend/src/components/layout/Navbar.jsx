@@ -1,3 +1,4 @@
+import { useInbox } from "../../context/InboxContext";
 import {
   Activity,
   BarChart3,
@@ -9,7 +10,8 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
+import { useRef } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
 
@@ -43,15 +45,29 @@ const navigation = [
 
 const Navbar = () => {
   const location = useLocation();
+  const searchDialog = useRef(null);
+  const navigate = useNavigate();
+
+  function submitSearch(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const query = String(form.get("query")).trim();
+    if (!query) return;
+    const target = form.get("section") === "players" ? "/players" : "/matches";
+    searchDialog.current.close();
+    closeMobileMenu();
+    navigate(target + "?q=" + encodeURIComponent(query));
+  }
 
   const {
     mobileMenuOpen,
     toggleMobileMenu,
     closeMobileMenu,
-    openSearch,
+
   } = useApp();
 
   const { user, isAuthenticated } = useAuth();
+  const { unread } = useInbox();
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -118,12 +134,30 @@ const Navbar = () => {
           })}
         </nav>
 
+        <dialog ref={searchDialog} aria-labelledby="search-heading"
+          className="m-auto w-[min(92vw,30rem)] rounded-2xl bg-white p-6 text-slate-900 shadow-xl backdrop:bg-slate-950/50">
+          <form onSubmit={submitSearch} className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 id="search-heading" className="text-xl font-bold">Search cricket</h2>
+              <button type="button" aria-label="Close search" className="rounded-lg p-2 hover:bg-slate-100"
+                onClick={() => searchDialog.current.close()}><X size={20} /></button>
+            </div>
+            <select name="section" aria-label="Search in" className="w-full rounded-xl border border-slate-200 p-3">
+              <option value="matches">Matches, teams and series</option>
+              <option value="players">Players in the top 50 by career runs</option>
+            </select>
+            <input name="query" type="search" autoFocus required maxLength={100}
+              pattern=".*\S.*" aria-label="Search terms" placeholder="Enter a name"
+              className="w-full rounded-xl border border-slate-300 p-3 focus:outline-emerald-600" />
+            <button type="submit" className="w-full rounded-xl bg-emerald-700 p-3 font-semibold text-white hover:bg-emerald-800">Search</button>
+          </form>
+        </dialog>
         {/* Actions */}
         <div className="flex items-center gap-1 sm:gap-2">
 
           <button
             type="button"
-            onClick={openSearch}
+            onClick={() => searchDialog.current.showModal()} aria-haspopup="dialog"
             className="rounded-lg p-2.5 text-slate-600 hover:bg-slate-100"
             aria-label="Search"
           >
@@ -133,10 +167,11 @@ const Navbar = () => {
           {isAuthenticated && (
             <Link
               to="/profile/notifications"
-              className="hidden rounded-lg p-2.5 text-slate-600 hover:bg-slate-100 sm:block"
-              aria-label="Notifications"
+              className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+              aria-label={"Notifications, "+unread+" unread"}
             >
               <Bell size={20} />
+              {unread>0 && <span className="absolute -right-1 -top-1 rounded-full bg-emerald-700 px-1.5 text-xs font-bold text-white">{unread}</span>}
             </Link>
           )}
 

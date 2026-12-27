@@ -1,6 +1,7 @@
 import os
 import traceback
-import warnings
+# Limit thread overhead for single-row predictions unless already configured.
+os.environ.setdefault("OMP_NUM_THREADS", "3")
 
 import joblib
 import numpy as np
@@ -12,14 +13,54 @@ from flask import Flask, request, jsonify
 # ============================================================
 # CONFIGURATION
 # ============================================================
+# ============================================================
+# MODEL DIRECTORY CONFIGURATION
+# ============================================================
 
-MODEL_DIR = r"D:\Final_project_cricket_data\models"
+ML_ROOT = os.path.dirname(
+    os.path.dirname(
+        os.path.abspath(__file__)
+    )
+)
+
+LOCAL_MODEL_DIR = os.path.join(
+    ML_ROOT,
+    "models"
+)
+
+EXTERNAL_MODEL_DIR = r"D:\Final_project_cricket_data\models"
+
+MODEL_DIR = (
+    os.getenv("CRICKET_MODEL_DIR")
+    or (
+        EXTERNAL_MODEL_DIR
+        if os.path.isdir(EXTERNAL_MODEL_DIR)
+        else LOCAL_MODEL_DIR
+    )
+)
+
+MODEL_DIR = os.path.abspath(MODEL_DIR)
+
+print("=" * 75)
+print("MODEL DIRECTORY CONFIGURATION")
+print("=" * 75)
+print(f"Model directory: {MODEL_DIR}")
+print(f"Directory exists: {os.path.isdir(MODEL_DIR)}")
+print("=" * 75)
+
+if not os.path.isdir(MODEL_DIR):
+    raise FileNotFoundError(
+        f"Model directory not found: {MODEL_DIR}"
+    )
+
+# Keep the five legacy model paths intact. Never silently load the large forest.
+HIST_NAME = "innings_score_hist.joblib"
+HIST_PATH = os.path.join(LOCAL_MODEL_DIR, HIST_NAME)
+if not os.path.isfile(HIST_PATH):
+    HIST_PATH = os.path.join(MODEL_DIR, HIST_NAME)
 
 MODELS = {
-    "innings_score": os.path.join(
-        MODEL_DIR,
-        "innings_score_random_forest.joblib"
-    ),
+    "innings_score": HIST_PATH,
 
     "batter_wicket_risk": os.path.join(
         MODEL_DIR,
@@ -88,6 +129,18 @@ def load_models():
         try:
 
             artifact = joblib.load(model_path)
+
+            if model_name == "innings_score":
+                from sklearn.ensemble import HistGradientBoostingRegressor
+                expected = {"match_type", "team", "opposition", "innings_number",
+                            "over_number", "balls_bowled", "runs_so_far", "wickets_lost",
+                            "current_run_rate", "recent_runs", "recent_wickets"}
+                if (not isinstance(artifact, dict)
+                        or not isinstance(artifact.get("model"), HistGradientBoostingRegressor)
+                        or set(artifact.get("features", [])) != expected
+                        or artifact.get("target") != "final_innings_score"
+                        or not callable(getattr(artifact.get("preprocessor"), "transform", None))):
+                    raise ValueError("Incorrect innings model package")
 
             loaded_models[model_name] = artifact
 
@@ -938,9 +991,21 @@ def make_prediction(
             )
         }, 404
 
-    artifact = loaded_models[
-        model_name
-    ]
+    artifact = loaded_models[model_name]
+    if model_name == "innings_score":
+        payload = dict(payload)
+        codes = {x.lower(): x for x in ("IT20", "T20", "Test", "MDM", "ODI", "ODM")}
+        code = codes.get(str(payload.get("match_type", "")).strip().lower())
+        if not code:
+            return {"success": False, "error": "Invalid or missing match_type"}, 400
+        payload["match_type"] = code
+        try:
+            runs = float(payload.get("runs_so_far"))
+            if (not np.isfinite(runs) or runs < 0 or not runs.is_integer()
+                    or isinstance(payload.get("runs_so_far"), bool)):
+                raise ValueError()
+        except (ValueError, TypeError, OverflowError):
+            return {"success": False, "error": "Invalid or missing runs_so_far"}, 400
 
     try:
 
@@ -963,6 +1028,10 @@ def make_prediction(
         # ====================================================
         # LOGGING
         # ====================================================
+
+        if model_name == "innings_score":
+            missing_features = [f for f in features if f not in payload]
+            extra_features = [f for f in payload if f not in features]
 
         print()
         print(
@@ -1098,6 +1167,13 @@ def make_prediction(
         )
 
         value = prediction[0]
+        metadata = {}
+        if model_name == "innings_score":
+            raw = float(value)
+            if not np.isfinite(raw):
+                raise ValueError("Non-finite innings prediction")
+            value = max(raw, runs)
+            metadata["adjusted"] = raw < runs
 
         value = make_json_safe(
             value
@@ -1107,6 +1183,7 @@ def make_prediction(
             "success": True,
             "model": model_name,
             "prediction": value,
+            **metadata,
             "features_used": features,
             "missing_features_filled":
                 missing_features,
@@ -1230,22 +1307,9 @@ def predict(model_name):
 # APPLICATION START
 # ============================================================
 
+# Also initialize when imported as a WSGI application.
+load_models()
+
 if __name__ == "__main__":
-
-    # Suppress sklearn version warnings during startup.
-    #
-    # Models were trained with sklearn 1.9.0 and are currently
-    # being loaded with sklearn 1.9.1.
-
-    warnings.filterwarnings(
-        "ignore",
-        category=UserWarning
-    )
-
-    load_models()
-
-    app.run(
-        host="127.0.0.1",
-        port=8000,
-        debug=False
-    )
+    app.run(host=os.getenv("ML_HOST", "127.0.0.1"),
+            port=int(os.getenv("PORT", "8000")), debug=False)

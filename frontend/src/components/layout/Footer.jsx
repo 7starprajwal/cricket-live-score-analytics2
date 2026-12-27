@@ -1,11 +1,12 @@
+import { useAuth } from "../../context/AuthContext";
 import {
   Activity,
-  Code2,
   Mail,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const Footer = () => {
+  const { isAuthenticated } = useAuth();
   return (
     <footer className="border-t border-slate-200 bg-slate-50">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -106,17 +107,17 @@ const Footer = () => {
               </Link>
 
               <Link
-                to="/login"
+                to={isAuthenticated ? "/profile" : "/login"}
                 className="block text-sm text-slate-500 transition hover:text-emerald-600"
               >
-                Login
+                {isAuthenticated ? "Profile" : "Login"}
               </Link>
 
               <Link
-                to="/register"
+                to={isAuthenticated ? "/profile/favorites" : "/register"}
                 className="block text-sm text-slate-500 transition hover:text-emerald-600"
               >
-                Create Account
+                {isAuthenticated ? "Favorites" : "Create Account"}
               </Link>
             </div>
           </div>
@@ -132,16 +133,6 @@ const Footer = () => {
           </p>
 
           <div className="flex items-center gap-2">
-
-            {/* Project */}
-            <button
-              type="button"
-              className="rounded-lg p-2 text-slate-400 transition hover:bg-white hover:text-slate-700"
-              aria-label="Project code"
-              title="Project code"
-            >
-              <Code2 size={17} />
-            </button>
 
             {/* Email */}
             <a

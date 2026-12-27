@@ -1,5 +1,6 @@
 
 import axios from "axios";
+import { getAccessToken } from "../utils/storage";
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api",
@@ -7,6 +8,16 @@ const api = axios.create({
     "Content-Type": "application/json",
   },
   withCredentials: true,
+});
+
+// Only attach credentials to account endpoints on this API.
+api.interceptors.request.use((config) => {
+  if (config.baseURL === api.defaults.baseURL &&
+      /^\/(?:auth\/(?:me|preferences)|user\/favorites)$/.test(config.url)) {
+    const token = getAccessToken();
+    if (token) config.headers.set("Authorization", "Bearer " + token);
+  }
+  return config;
 });
 
 // Handle API responses and errors consistently.

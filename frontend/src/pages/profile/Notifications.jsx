@@ -1,387 +1,55 @@
-import {
-  Bell,
-  Check,
-  CheckCheck,
-  Clock3,
-  Info,
-  Settings2,
-  Trophy,
-  User,
-  X,
-} from "lucide-react";
-import { useState } from "react";
+import {useState} from "react";
+import {Link} from "react-router-dom";
+import {Bell,CheckCheck,RefreshCw,X} from "lucide-react";
+import {useInbox} from "../../context/InboxContext";
 
-const Notifications = () => {
-  const [notifications, setNotifications] = useState([]);
-
-  const [settings, setSettings] = useState({
-    matchStart: true,
-    matchResult: true,
-    wickets: true,
-    milestones: true,
-    favoritePlayers: true,
-    favoriteTeams: true,
-    aiUpdates: false,
-  });
-
-  const unreadCount = notifications.filter(
-    (notification) => !notification.read
-  ).length;
-
-  const toggleSetting = (key) => {
-    setSettings((previous) => ({
-      ...previous,
-      [key]: !previous[key],
-    }));
-  };
-
-  const markAllRead = () => {
-    setNotifications((previous) =>
-      previous.map((notification) => ({
-        ...notification,
-        read: true,
-      }))
-    );
-  };
-
-  const clearNotifications = () => {
-    setNotifications([]);
-  };
-
-  const getNotificationIcon = (type) => {
-    if (type === "match") {
-      return Trophy;
-    }
-
-    if (type === "player") {
-      return User;
-    }
-
-    if (type === "success") {
-      return Check;
-    }
-
-    return Info;
-  };
-
-  const notificationSettings = [
-    {
-      key: "matchStart",
-      title: "Match Start",
-      description:
-        "Get notified when a followed match begins.",
-    },
-    {
-      key: "matchResult",
-      title: "Match Results",
-      description:
-        "Receive results when followed matches are completed.",
-    },
-    {
-      key: "wickets",
-      title: "Wicket Alerts",
-      description:
-        "Receive important wicket notifications during live matches.",
-    },
-    {
-      key: "milestones",
-      title: "Player Milestones",
-      description:
-        "Get alerts for centuries, fifties and major bowling milestones.",
-    },
-    {
-      key: "favoritePlayers",
-      title: "Favorite Player Updates",
-      description:
-        "Receive updates related to your favorite players.",
-    },
-    {
-      key: "favoriteTeams",
-      title: "Favorite Team Updates",
-      description:
-        "Receive important updates from your favorite teams.",
-    },
-    {
-      key: "aiUpdates",
-      title: "AI Insights",
-      description:
-        "Receive important AI-generated cricket insights.",
-    },
-  ];
-
-  return (
-    <main className="min-h-[calc(100vh-160px)] bg-slate-50">
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-
-        {/* Header */}
-        <div className="mb-8">
-
-          <div className="mb-2 flex items-center gap-2">
-            <Bell className="h-6 w-6 text-blue-600" />
-
-            <span className="text-sm font-semibold uppercase tracking-wider text-blue-600">
-              Alerts & Updates
-            </span>
+const options={starts:"Match starts",results:"Match results",wickets:"Wicket changes",teams:"Include favourite teams"};
+const btn="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50";
+export default function Notifications(){
+  const {items,settings,error,busy,unread,tracked,send}=useInbox();
+  const [onlyUnread,filter]=useState(false);
+  const rows=items.filter(i=>!onlyUnread || !i.read);
+  return <main className="min-h-[70vh] bg-slate-50 px-4 py-8 text-slate-900">
+    <div className="mx-auto max-w-5xl space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div><h1 className="flex items-center gap-3 text-3xl font-bold"><Bell className="text-emerald-700"/>Notifications</h1>
+          <p className="mt-2 text-sm text-slate-600">{settings ? unread+" unread · "+tracked+" matches tracked" : "Your match inbox"}</p></div>
+        <button className={btn+" border border-slate-200 bg-white"} disabled={busy} onClick={()=>send()}><RefreshCw size={16}/>{busy?"Checking…":"Refresh"}</button>
+      </header>
+      {error && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-amber-900">{error}</p>}
+      {settings && <div className="grid items-start gap-5 md:grid-cols-3">
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white md:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-3">
+            <div>{["All","Unread"].map((name,n)=><button key={name} aria-pressed={onlyUnread===!!n}
+              className={onlyUnread===!!n?"rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white":btn}
+              onClick={()=>filter(!!n)}>{name}</button>)}</div>
+            {unread>0 && <button className={btn} disabled={busy} onClick={()=>send({action:"read",ids:items.filter(i=>!i.read).map(i=>i.id)})}><CheckCheck size={16}/>Mark all read</button>}
           </div>
-
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-                Notifications
-              </h1>
-
-              <p className="mt-2 text-slate-500">
-                Stay updated with matches, players and cricket events.
-              </p>
+          {!rows.length && <div className="px-5 py-12 text-center">
+            <h2 className="font-bold">{items.length?"You're all caught up":"No updates yet"}</h2>
+            {!items.length && <p className="mt-2 text-sm text-slate-600">{tracked?"New changes will appear here after the next saved score update.":"Save a match or team to follow its score changes."}</p>}
+            <Link to="/matches" className={btn}>Browse matches →</Link>
+          </div>}
+          {rows.map(i=><article key={i.id} className={"flex items-start gap-2 border-b border-slate-100 p-4 "+(!i.read?"bg-emerald-50":"")}>
+            <div className="min-w-0 flex-1 break-words">
+              <p className="text-xs font-semibold text-emerald-800">{!i.read && "NEW · "}{i.title}</p>
+              <Link to={"/matches/"+encodeURIComponent(i.matchId)} onClick={()=>{if(!i.read)send({action:"read",ids:[i.id]});}} className="my-1 block font-bold hover:underline">{i.name}</Link>
+              <p className="text-sm text-slate-600">{i.status}</p>
+              <p className="mt-2 text-xs text-slate-500">Saved {new Date(i.time).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>
+              {!i.read && <button disabled={busy} className="mt-3 text-sm font-semibold text-emerald-800" onClick={()=>send({action:"read",ids:[i.id]})}>Mark read</button>}
             </div>
-
-            {unreadCount > 0 && (
-              <div className="inline-flex w-fit items-center gap-2 rounded-full bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-600">
-                <Bell className="h-4 w-4" />
-                {unreadCount} unread
-              </div>
-            )}
-
-          </div>
-
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-3">
-
-          {/* Notification List */}
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-2">
-
-            <div className="flex flex-col gap-4 border-b border-slate-200 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
-
-              <div className="flex items-center gap-3">
-
-                <div className="rounded-xl bg-blue-50 p-3">
-                  <Bell className="h-5 w-5 text-blue-600" />
-                </div>
-
-                <div>
-                  <h2 className="font-bold text-slate-900">
-                    Your Notifications
-                  </h2>
-
-                  <p className="mt-1 text-sm text-slate-500">
-                    Recent alerts and updates
-                  </p>
-                </div>
-
-              </div>
-
-              <div className="flex gap-2">
-
-                <button
-                  type="button"
-                  onClick={markAllRead}
-                  disabled={notifications.length === 0}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-blue-300 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <CheckCheck className="h-4 w-4" />
-                  Mark all read
-                </button>
-
-                <button
-                  type="button"
-                  onClick={clearNotifications}
-                  disabled={notifications.length === 0}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-red-300 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <X className="h-4 w-4" />
-                  Clear
-                </button>
-
-              </div>
-
-            </div>
-
-            {notifications.length === 0 ? (
-              <div className="flex min-h-96 flex-col items-center justify-center px-6 text-center">
-
-                <div className="mb-5 rounded-full bg-slate-100 p-5">
-                  <Bell className="h-9 w-9 text-slate-300" />
-                </div>
-
-                <h3 className="text-xl font-bold text-slate-900">
-                  No notifications yet
-                </h3>
-
-                <p className="mt-2 max-w-md text-sm leading-6 text-slate-500">
-                  Match alerts, player milestones and important cricket
-                  updates will appear here.
-                </p>
-
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-
-                {notifications.map((notification) => {
-                  const Icon = getNotificationIcon(
-                    notification.type
-                  );
-
-                  return (
-                    <div
-                      key={notification.id}
-                      className={`flex gap-4 p-5 transition hover:bg-slate-50 ${
-                        !notification.read
-                          ? "bg-blue-50/40"
-                          : ""
-                      }`}
-                    >
-
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50">
-                        <Icon className="h-5 w-5 text-blue-600" />
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-
-                        <div className="flex items-start justify-between gap-3">
-
-                          <div>
-                            <h3 className="font-bold text-slate-900">
-                              {notification.title}
-                            </h3>
-
-                            <p className="mt-1 text-sm leading-6 text-slate-500">
-                              {notification.message}
-                            </p>
-                          </div>
-
-                          {!notification.read && (
-                            <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-blue-600" />
-                          )}
-
-                        </div>
-
-                        <div className="mt-3 flex items-center gap-2 text-xs text-slate-400">
-
-                          <Clock3 className="h-3.5 w-3.5" />
-
-                          {notification.time}
-
-                        </div>
-
-                      </div>
-
-                    </div>
-                  );
-                })}
-
-              </div>
-            )}
-
-          </section>
-
-          {/* Notification Settings */}
-          <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-
-            <div className="border-b border-slate-200 px-6 py-5">
-
-              <div className="flex items-center gap-3">
-
-                <div className="rounded-xl bg-purple-50 p-3">
-                  <Settings2 className="h-5 w-5 text-purple-600" />
-                </div>
-
-                <div>
-                  <h2 className="font-bold text-slate-900">
-                    Notification Settings
-                  </h2>
-
-                  <p className="mt-1 text-sm text-slate-500">
-                    Choose what you want to receive.
-                  </p>
-                </div>
-
-              </div>
-
-            </div>
-
-            <div className="divide-y divide-slate-100">
-
-              {notificationSettings.map((item) => (
-                <div
-                  key={item.key}
-                  className="flex items-start justify-between gap-4 px-6 py-5"
-                >
-
-                  <div className="min-w-0">
-
-                    <h3 className="text-sm font-bold text-slate-900">
-                      {item.title}
-                    </h3>
-
-                    <p className="mt-1 text-xs leading-5 text-slate-500">
-                      {item.description}
-                    </p>
-
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      toggleSetting(item.key)
-                    }
-                    aria-label={`Toggle ${item.title}`}
-                    className={`relative mt-1 h-6 w-11 shrink-0 rounded-full transition ${
-                      settings[item.key]
-                        ? "bg-blue-600"
-                        : "bg-slate-300"
-                    }`}
-                  >
-
-                    <span
-                      className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm transition ${
-                        settings[item.key]
-                          ? "left-6"
-                          : "left-1"
-                      }`}
-                    />
-
-                  </button>
-
-                </div>
-              ))}
-
-            </div>
-
-          </section>
-
-        </div>
-
-        {/* Notification Information */}
-        <section className="mt-6 rounded-2xl border border-blue-100 bg-blue-50 p-5">
-
-          <div className="flex items-start gap-3">
-
-            <Info className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
-
-            <div>
-
-              <h3 className="font-bold text-blue-900">
-                Real-Time Cricket Alerts
-              </h3>
-
-              <p className="mt-1 text-sm leading-6 text-blue-800">
-                Notification preferences will be connected to the
-                backend notification service. Future alerts can include
-                live match events, wickets, milestones, match results,
-                favorite-player updates and AI insights.
-              </p>
-
-            </div>
-
-          </div>
-
+            <button disabled={busy} className={btn} aria-label={"Dismiss "+i.title} onClick={()=>send({action:"dismiss",ids:[i.id]})}><X size={17}/></button>
+          </article>)}
         </section>
-
-      </div>
-    </main>
-  );
-};
-
-export default Notifications;
+        <aside className="rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="mb-3 text-lg font-bold">Alert settings</h2>
+          {Object.entries(options).map(([key,label])=><label key={key} className="flex items-center justify-between gap-2 py-3 text-sm font-medium">{label}
+            <input className="h-5 w-5 accent-emerald-700" type="checkbox" disabled={busy} checked={settings[key]} onChange={e=>send({action:"setting",key,value:e.target.checked})}/></label>)}
+          <p className="mt-3 border-t border-slate-100 pt-4 text-sm leading-6 text-slate-600">Checks saved scores every minute while this tab is visible. Tracking starts with the first saved score. Updates may be delayed.</p>
+          <p className="mt-2 text-xs text-slate-500">Up to 100 recently synced matches and 50 alerts.</p>
+          <Link to="/profile/favorites" className="mt-4 block text-sm font-bold text-emerald-800">Manage favourites →</Link>
+        </aside>
+      </div>}
+    </div>
+  </main>;
+}

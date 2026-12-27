@@ -41,7 +41,82 @@ function redact(value) {
  * Common API request helper.
  * Preserves provider error details (without the API key).
  */
+
+/* FILE 6P.7 - Provider cooldown protection */
+
+let cricketProviderResumeAt = 0;
+
+function providerCooldownError(){
+
+    const remainingSeconds = Math.max(
+        1,
+        Math.ceil(
+            (cricketProviderResumeAt - Date.now()) / 1000
+        )
+    );
+
+    const minutes = Math.ceil(
+        remainingSeconds / 60
+    );
+
+    const error = new Error(
+        "Live cricket updates are temporarily paused. " +
+        "Please try again in approximately " +
+        minutes +
+        (minutes === 1 ? " minute." : " minutes.")
+    );
+
+    error.status = 503;
+
+    error.code = "CRICKET_PROVIDER_COOLDOWN";
+
+    error.retryAfter = remainingSeconds;
+
+    return error;
+
+}
+
 async function request(endpoint, params = {}) {
+
+    if(Date.now() < cricketProviderResumeAt){
+
+        throw providerCooldownError();
+
+    }
+
+    try{
+
+        return await requestProvider(
+            endpoint,
+            params
+        );
+
+    }catch(error){
+
+        const message = String(
+            error?.message || ""
+        );
+
+        const blocked =
+            /blocked\s+for\s+(\d+)\s+minutes?/i.exec(
+                message
+            );
+
+        const declared = Number(blocked?.[1] || 0) * 60;
+        const retry = String(error.retryHeader || "").trim();
+        const seconds = /^\d+$/.test(retry) ? Number(retry)
+          : Math.ceil((Date.parse(retry) - Date.now()) / 1000);
+        if (!declared && error.status !== 429) throw error;
+        const wait = Math.max(declared, Number.isFinite(seconds) && seconds > 0 ? seconds : 0) || 60;
+        cricketProviderResumeAt = Math.max(cricketProviderResumeAt, Date.now() + wait * 1000);
+        console.warn("[Cricket API] Provider cooldown in seconds", wait);
+        throw providerCooldownError();
+
+    }
+
+}
+
+async function requestProvider(endpoint, params = {}) {
   try {
     if (!CRICKET_API_KEY) {
       const error = new Error(
@@ -105,6 +180,7 @@ async function request(endpoint, params = {}) {
     const apiException = new Error(message);
 
     apiException.status = error.response?.status || error.status || 502;
+    apiException.retryHeader = error.response?.headers?.["retry-after"];
     apiException.endpoint = endpoint;
     apiException.details = apiError;
 

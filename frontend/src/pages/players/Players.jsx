@@ -12,7 +12,7 @@ import {
   Star,
   Users,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { getTopPlayers } from "../../services/playerService";
 
 const CATEGORIES = [
@@ -47,6 +47,23 @@ const getPlayerId = (player) =>
   player?.playerId || player?.id || player?._id || "";
 
 const getMetricValue = (player, category) => {
+  // CRICKET PLAYERS 6P4
+
+  if (
+    player?.category === category ||
+    player?.category == null
+  ) {
+
+    const n =
+      player?.stats?.[category] ??
+      player?.value;
+
+    if (n != null && n !== "") {
+      return n;
+    }
+
+  }
+
   const aliases = {
     runs: ["runs", "totalRuns", "careerRuns"],
     wickets: ["wickets", "totalWickets"],
@@ -101,7 +118,8 @@ const formatMetric = (value) => {
 
 const Players = () => {
   const [players, setPlayers] = useState([]);
-  const [search, setSearch] = useState("");
+  const { search: params } = useLocation();
+  const [search, setSearch] = useState(() => new URLSearchParams(params).get("q") || "");
   const [category, setCategory] = useState("runs");
   const [format, setFormat] = useState("career");
   const [country, setCountry] = useState("all");
@@ -167,6 +185,14 @@ const Players = () => {
     });
   }, [players, search, country]);
 
+  const [limit, setLimit] = useState(10);
+
+  useEffect(() => {
+
+    setLimit(10);
+
+  }, [search, category, format, country]);
+
   const selectedCategory =
     CATEGORIES.find((item) => item.value === category)?.label || "Statistics";
 
@@ -175,8 +201,8 @@ const Players = () => {
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <header className="mb-8">
           <div className="mb-2 flex items-center gap-2">
-            <Users className="h-6 w-6 text-blue-600" />
-            <span className="text-sm font-semibold uppercase tracking-wider text-blue-600">
+            <Users className="h-6 w-6 text-emerald-600" />
+            <span className="text-sm font-semibold uppercase tracking-wider text-emerald-600">
               Cricket Players
             </span>
           </div>
@@ -187,13 +213,13 @@ const Players = () => {
                 Players
               </h1>
               <p className="mt-2 text-slate-500">
-                Explore player rankings and career statistics from the database.
+                Explore batting and bowling rankings across cricket formats.
               </p>
             </div>
 
             <Link
               to="/players/compare"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
             >
               <Award className="h-4 w-4" />
               Compare Players
@@ -201,51 +227,7 @@ const Players = () => {
           </div>
         </header>
 
-        <section className="mb-6 grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-blue-50 p-3">
-                <Users className="h-5 w-5 text-blue-600" />
-              </div>
-              <div>
-                <p className="text-sm text-slate-500">Players displayed</p>
-                <p className="text-2xl font-bold text-slate-900">
-                  {loading ? "…" : filteredPlayers.length}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-amber-50 p-3">
-                <Star className="h-5 w-5 text-amber-600" />
-              </div>
-              <div>
-                <p className="text-sm text-slate-500">Ranking category</p>
-                <p className="text-lg font-bold text-slate-900">
-                  {selectedCategory}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-green-50 p-3">
-                <Shield className="h-5 w-5 text-green-600" />
-              </div>
-              <div>
-                <p className="text-sm text-slate-500">Selected format</p>
-                <p className="text-2xl font-bold uppercase text-slate-900">
-                  {format}
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-none">
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
@@ -253,9 +235,9 @@ const Players = () => {
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search player name..."
+                placeholder="Search top 50..."
                 aria-label="Search players"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white"
               />
             </div>
 
@@ -263,7 +245,7 @@ const Players = () => {
               value={category}
               onChange={(event) => setCategory(event.target.value)}
               aria-label="Ranking category"
-              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-blue-500"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-emerald-500"
             >
               {CATEGORIES.map((item) => (
                 <option key={item.value} value={item.value}>
@@ -276,7 +258,7 @@ const Players = () => {
               value={format}
               onChange={(event) => setFormat(event.target.value)}
               aria-label="Cricket format"
-              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-blue-500"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-emerald-500"
             >
               {FORMATS.map((item) => (
                 <option key={item.value} value={item.value}>
@@ -289,7 +271,7 @@ const Players = () => {
               value={country}
               onChange={(event) => setCountry(event.target.value)}
               aria-label="Filter by country"
-              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-blue-500"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-emerald-500"
             >
               <option value="all">All countries</option>
               <option value="india">India</option>
@@ -304,10 +286,10 @@ const Players = () => {
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-none">
           <div className="flex flex-col justify-between gap-3 border-b border-slate-200 px-6 py-5 sm:flex-row sm:items-center">
             <div>
-              <h2 className="font-bold text-slate-900">Player Leaderboard</h2>
+              <h2 className="font-bold text-slate-900">Player rankings</h2>
               <p className="mt-1 text-sm text-slate-500">
                 Ranked by {selectedCategory.toLowerCase()} ·{" "}
                 {format === "career" ? "Career" : format.toUpperCase()}
@@ -318,7 +300,7 @@ const Players = () => {
               type="button"
               onClick={loadPlayers}
               disabled={loading}
-              className="inline-flex items-center justify-center gap-2 self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-blue-300 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
+              className="inline-flex items-center justify-center gap-2 self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-emerald-300 hover:text-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
               Refresh
@@ -327,7 +309,7 @@ const Players = () => {
 
           {loading ? (
             <div className="flex min-h-64 flex-col items-center justify-center px-6 text-center">
-              <LoaderCircle className="mb-4 h-9 w-9 animate-spin text-blue-600" />
+              <LoaderCircle className="mb-4 h-9 w-9 animate-spin text-emerald-600" />
               <p className="font-semibold text-slate-800">Loading players…</p>
               <p className="mt-1 text-sm text-slate-500">
                 Fetching statistics from your backend.
@@ -345,7 +327,7 @@ const Players = () => {
               <button
                 type="button"
                 onClick={loadPlayers}
-                className="mt-5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+                className="mt-5 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
               >
                 Try again
               </button>
@@ -365,14 +347,14 @@ const Players = () => {
                   setSearch("");
                   setCountry("all");
                 }}
-                className="mt-4 text-sm font-semibold text-blue-600 hover:text-blue-700"
+                className="mt-4 text-sm font-semibold text-emerald-600 hover:text-emerald-700"
               >
                 Clear search and country filter
               </button>
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
-              {filteredPlayers.map((player, index) => {
+              {filteredPlayers.slice(0, limit).map((player, index) => {
                 const id = getPlayerId(player);
                 const name = getPlayerName(player);
                 const metric = getMetricValue(player, category);
@@ -383,36 +365,33 @@ const Players = () => {
                 return (
                   <div
                     key={`${id || name}-${index}`}
-                    className="flex flex-col gap-4 px-5 py-4 transition hover:bg-slate-50 sm:flex-row sm:items-center sm:px-6"
+                    className="flex items-center gap-2 px-3 py-3 transition-colors hover:bg-emerald-50/50 sm:px-6"
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-4">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-sm font-bold text-blue-700">
-                        {index + 1}
-                      </div>
-
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-100">
-                        <Users className="h-6 w-6 text-slate-500" />
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-sm font-bold text-emerald-700">
+                        {players.indexOf(player) + 1}
                       </div>
 
                       <div className="min-w-0">
                         <Link
                           to={profilePath}
-                          className="truncate font-bold text-slate-900 hover:text-blue-600"
+                          className="truncate font-bold text-slate-900 hover:text-emerald-600"
                         >
                           {name}
                         </Link>
                         <p className="mt-1 text-sm text-slate-500">
-                          {player?.country || "Country not provided"}
-                          {player?.role && player.role !== "unknown"
-                            ? ` · ${player.role}`
-                            : ""}
-                        </p>
+                          {[player.country, player.role]
+                            .filter(x =>
+                              x &&
+                              !/^unknown$/i.test(x)
+                            )
+                            .join(" / ")}</p>
                       </div>
                     </div>
 
                     <div className="flex items-center justify-between gap-4 sm:min-w-40 sm:justify-end">
                       <div className="sm:text-right">
-                        <p className="text-xs text-slate-500">{selectedCategory}</p>
+                        
                         <p className="mt-1 text-xl font-bold tabular-nums text-slate-900">
                           {formatMetric(metric)}
                         </p>
@@ -421,7 +400,7 @@ const Players = () => {
                       <Link
                         to={profilePath}
                         aria-label={`View ${name} profile`}
-                        className="rounded-lg border border-slate-200 p-2 text-slate-500 transition hover:border-blue-300 hover:text-blue-600"
+                        className="rounded-lg border border-slate-200 p-2 text-slate-500 transition hover:border-emerald-300 hover:text-emerald-600"
                       >
                         <ChevronRight className="h-5 w-5" />
                       </Link>
@@ -435,7 +414,21 @@ const Players = () => {
           {!loading && !error && filteredPlayers.length > 0 && (
             <div className="flex items-center gap-2 border-t border-slate-200 px-6 py-4 text-xs text-slate-500">
               <Activity className="h-4 w-4" />
-              Showing up to 50 players returned by the selected ranking.
+              {Math.min(limit, filteredPlayers.length)}
+              {" of "}
+              {filteredPlayers.length} players
+
+              {limit < filteredPlayers.length && (
+
+                <button
+                  type="button"
+                  className="ml-auto py-2 text-sm font-bold text-emerald-700 hover:text-emerald-900"
+                  onClick={() => setLimit(n => n + 10)}
+                >
+                  Show 10 more
+                </button>
+
+              )}
             </div>
           )}
         </section>

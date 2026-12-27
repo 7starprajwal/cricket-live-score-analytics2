@@ -1,3 +1,4 @@
+import FavoriteToggle from "../../components/common/FavoriteToggle";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import SummaryPanel from "../../components/match/SummaryPanel";
@@ -685,8 +686,18 @@ export default function MatchDetails() {
   const parts = useMemo(() => getTeamScores(match || {}), [match]);
 
   const teams = parts.teams.map((entry) => entry.name);
-  const state = live.state;
-  const isLive = state === "live";
+  const storedMatchData = Boolean(
+    match?.fallback ||
+    match?.stale ||
+    match?.providerUnavailable
+  );
+
+  const state =
+    storedMatchData && live.state === "live"
+      ? "stale"
+      : live.state;
+  const isLive = state === "live" && !/\bstumps\b/i.test(match?.status || "");
+  const atStumps = state === "live" && /\bstumps\b/i.test(match?.status || "");
   const meta = STATE_META[state] || STATE_META.unknown;
   const showReason =
     state === "stale" || state === "unknown" || live.conflicting;
@@ -754,7 +765,26 @@ export default function MatchDetails() {
 
     if (entry) {
       const text = getTeamScoreText(entry, parts, state);
-      if (text && text !== "—") return text;
+      if (text && text !== "—") {
+
+        return text
+          .split(/(\d+(?:\.\d+)? ov\b)/)
+          .map((part, i) =>
+
+            i % 2 ? (
+
+              <span
+                key={i}
+                className="text-sm font-medium text-slate-300"
+              >
+                {part}
+              </span>
+
+            ) : part
+
+          );
+
+      }
     }
 
     return "Score unavailable";
@@ -839,7 +869,7 @@ export default function MatchDetails() {
   return (
     <main className="min-h-screen bg-slate-50 pb-12 text-slate-900">
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <div className="mb-5 flex items-center justify-between gap-3">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <Link
             to="/matches"
             className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-emerald-700"
@@ -847,6 +877,7 @@ export default function MatchDetails() {
             <ArrowLeft size={17} />
             All Matches
           </Link>
+          <FavoriteToggle type="matches" id={matchId} />
 
           <button
             type="button"
@@ -895,10 +926,10 @@ export default function MatchDetails() {
                   HEADER_BADGE[state] || HEADER_BADGE.unknown
                 }`}
               >
-                {state === "live" && (
+                {!atStumps && state === "live" && (
                   <span className="h-2 w-2 animate-pulse rounded-full bg-red-400" />
                 )}
-                {meta.label.toUpperCase()}
+                {atStumps ? "STUMPS" : meta.label.toUpperCase()}
               </span>
 
               {match?.category && (
@@ -929,18 +960,18 @@ export default function MatchDetails() {
                 <h2 className="mt-1 text-lg font-extrabold sm:text-xl">
                   {team1}
                 </h2>
-                <p className="mt-2 text-xl font-black text-emerald-300 sm:text-2xl">
+                <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-emerald-300 sm:text-3xl">
                   {renderTeamScore(team1, 0)}
                 </p>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-5 text-center">
+            <div className="px-4 py-2 text-center">
               <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-slate-400">
                 Match status
               </p>
               <p className="mt-2 text-lg font-black text-amber-300">
-                {PLAY_LABEL[state] || "Unverified"}
+                {atStumps ? "Stumps" : PLAY_LABEL[state] || "Unverified"}
               </p>
               <p className="mt-2 text-xs leading-5 text-slate-400">
                 {match?.status || "Status information unavailable"}
@@ -955,7 +986,7 @@ export default function MatchDetails() {
                 <h2 className="mt-1 text-lg font-extrabold sm:text-xl">
                   {team2}
                 </h2>
-                <p className="mt-2 text-xl font-black text-emerald-300 sm:text-2xl">
+                <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-emerald-300 sm:text-3xl">
                   {renderTeamScore(team2, 1)}
                 </p>
               </div>
@@ -970,7 +1001,11 @@ export default function MatchDetails() {
               {showReason && (
                 <p className="flex items-start gap-2 text-amber-200">
                   <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-                  <span>{live.reason}</span>
+                  <span>
+                    {storedMatchData
+                      ? "Showing the last available score. Live updates are temporarily unavailable."
+                      : live.reason}
+                  </span>
                 </p>
               )}
               {hasInferred && (
@@ -1348,12 +1383,98 @@ export default function MatchDetails() {
               description="Model estimates for the current innings. They are not match facts."
             />
 
-            <MatchMLPanel
+            
+{storedMatchData || state === "stale" ? (
+
+  <div
+    role="status"
+    className="mt-4 border-l-4 border-amber-400 bg-amber-50 px-5 py-4"
+  >
+    <h3 className="font-bold text-amber-900">
+      Live predictions paused
+    </h3>
+
+    <p className="mt-1 text-sm leading-6 text-amber-800">
+      The scoreboard shows stored match information.
+      Refresh the match to check for updated live data.
+    </p>
+  </div>
+
+) : state === "completed" ? (
+
+  <div className="mt-4 border-l-4 border-emerald-500 bg-emerald-50 px-5 py-4">
+
+    <h3 className="font-bold text-emerald-900">
+      Match completed
+    </h3>
+
+    <p className="mt-1 text-sm text-emerald-800">
+      The final result is available in the match summary.
+      Live predictions have ended.
+    </p>
+
+  </div>
+
+) : atStumps ? (
+
+  <div className="mt-4 border-l-4 border-amber-400 bg-amber-50 px-5 py-4">
+
+    <h3 className="font-bold text-amber-900">
+      Stumps
+    </h3>
+
+    <p className="mt-1 text-sm text-amber-800">
+      Predictions will be available when play resumes
+      and the scorecard is updated.
+    </p>
+
+  </div>
+
+) : !isLive || live.conflicting ||
+    /\b(innings break|lunch|tea break|rain delay|play suspended|play stopped)\b/i.test(
+      match?.status || ""
+    ) ? (
+
+  <div className="mt-4 border-l-4 border-slate-300 bg-slate-50 px-5 py-4">
+
+    <h3 className="font-bold text-slate-900">
+      Waiting for active play
+    </h3>
+
+    <p className="mt-1 text-sm text-slate-600">
+      Predictions require a confirmed live innings.
+    </p>
+
+  </div>
+
+) : !inningsInfo.length ||
+    inningsInfo[inningsInfo.length - 1]?.total?.runs == null ? (
+
+  <div className="mt-4 border-l-4 border-amber-400 bg-amber-50 px-5 py-4">
+
+    <h3 className="font-bold text-amber-900">
+      Waiting for scorecard details
+    </h3>
+
+    <p className="mt-1 text-sm leading-6 text-amber-800">
+      {match?.score?.length
+        ? "The match score is available, but the detailed innings information required for predictions is missing."
+        : "Predictions will be available after the first verified innings score is received."}
+    </p>
+
+  </div>
+
+) : (
+
+  <MatchMLPanel
               match={match}
               teams={teams}
               inningsInfo={inningsInfo}
               isLive={isLive}
             />
+
+)}
+
           </section>
         )}
 

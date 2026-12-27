@@ -1,3 +1,4 @@
+import FavoriteToggle from "../../components/common/FavoriteToggle";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams, useNavigate, Link } from "react-router-dom";
 import {
@@ -251,6 +252,7 @@ const PlayerDetails = () => {
           >
             All players
           </Link>
+          {!loading && !error && (player || bio) && <div className="mb-6"><FavoriteToggle type="players" id={playerId} /></div>}
         </div>
 
         {loading ? (
@@ -293,8 +295,8 @@ const PlayerDetails = () => {
             )}
 
             {/* Hero */}
-            <section className="mb-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-              <div className="h-28 bg-gradient-to-r from-emerald-700 via-emerald-600 to-emerald-800" />
+            <section className="mb-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-none">
+              <div className="h-16 bg-linear-to-r from-slate-950 to-emerald-800" />
               <div className="px-5 pb-6 sm:px-8">
                 <div className="-mt-12 flex flex-col gap-4 sm:flex-row sm:items-end">
                   <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-slate-100 shadow-md">
@@ -307,7 +309,16 @@ const PlayerDetails = () => {
                         onError={() => setImageFailed(true)}
                       />
                     ) : (
-                      <User className="h-12 w-12 text-slate-400" />
+                      <span className="text-2xl font-bold text-emerald-800">
+
+                          {String(name || "")
+                            .split(/\s+/)
+                            .slice(0, 2)
+                            .map(x => x[0])
+                            .join("")
+                            .toUpperCase()}
+
+                        </span>
                     )}
                   </div>
                   <div className="pb-1">
@@ -320,7 +331,7 @@ const PlayerDetails = () => {
                       )}
                     </div>
                     <p className="mt-2 text-sm text-slate-500">
-                      {country || "Country not provided"}
+                      {country || ""}
                       {teamFromLink && country !== teamFromLink ? ` · playing for ${teamFromLink} in this match` : ""}
                     </p>
                   </div>
@@ -328,24 +339,42 @@ const PlayerDetails = () => {
               </div>
             </section>
 
-            {/* Profile cards */}
-            <section className="mb-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {profileCards.map(({ label, value, icon: Icon }) => (
-                <div key={label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50">
-                    <Icon className="h-5 w-5 text-emerald-700" />
+            <dl className="mb-3 flex flex-wrap gap-x-8 gap-y-3">
+
+              {profileCards
+                .slice(2)
+                .filter(x =>
+                  x.value &&
+                  !/^unknown$/i.test(x.value)
+                )
+                .map(x => (
+
+                  <div key={x.label}>
+
+                    <dt className="text-xs font-medium text-slate-500">
+                      {x.label}
+                    </dt>
+
+                    <dd className="mt-1 font-semibold text-slate-900">
+                      {x.value}
+                    </dd>
+
                   </div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</p>
-                  <p className={`mt-1 font-bold ${value ? "text-slate-900" : "italic font-medium text-slate-400"}`}>
-                    {value || "Not available"}
-                  </p>
-                </div>
-              ))}
-            </section>
-            <p className="mb-6 text-xs text-slate-400">{bioNote}</p>
+
+                ))}
+
+            </dl>
+
+            {bioState !== "idle" && (
+
+              <p className="mb-5 text-xs text-slate-600">
+                {bioNote}
+              </p>
+
+            )}
 
             {unresolved ? (
-              <section className="mb-6 rounded-2xl border border-slate-200 bg-white px-6 py-8 text-center shadow-sm">
+              <section className="mb-6 rounded-2xl border border-slate-200 bg-white px-6 py-8 text-center shadow-none">
                 <p className="text-sm font-bold text-slate-800">No dataset statistics for this player</p>
                 <p className="mt-1 text-sm leading-6 text-slate-500">
                   {unresolved.reason} No other player's statistics are shown instead.
@@ -368,7 +397,7 @@ const PlayerDetails = () => {
               </section>
             ) : (
               <>
-                <section className="mb-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <section className="mb-6 rounded-2xl border border-slate-200 bg-white shadow-none">
                   <div className="flex items-center gap-3 border-b border-slate-200 px-6 py-5">
                     <div className="rounded-xl bg-emerald-50 p-3">
                       <BarChart3 className="h-5 w-5 text-emerald-700" />
@@ -415,7 +444,7 @@ const PlayerDetails = () => {
                 </section>
 
                 <section className="grid gap-6 lg:grid-cols-2">
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-none">
                     <div className="mb-5 flex items-center gap-3">
                       <Trophy className="h-5 w-5 text-emerald-700" />
                       <h2 className="font-bold text-slate-900">Batting Performance</h2>
@@ -426,7 +455,7 @@ const PlayerDetails = () => {
                       {statRow("50s / 100s", `${displayValue(fifties)} / ${displayValue(hundreds)}`)}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-none">
                     <div className="mb-5 flex items-center gap-3">
                       <Activity className="h-5 w-5 text-emerald-700" />
                       <h2 className="font-bold text-slate-900">Bowling Performance</h2>
@@ -441,23 +470,10 @@ const PlayerDetails = () => {
               </>
             )}
 
-            {/* Match history */}
-            <section className="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex items-center gap-3 border-b border-slate-200 px-6 py-5">
-                <CalendarDays className="h-5 w-5 text-emerald-700" />
-                <div>
-                  <h2 className="font-bold text-slate-900">Match History</h2>
-                  <p className="mt-1 text-sm text-slate-500">Recent appearances and performances.</p>
-                </div>
-              </div>
-              <div className="flex min-h-40 flex-col items-center justify-center px-6 py-6 text-center">
-                <CalendarDays className="mb-3 h-7 w-7 text-slate-400" />
-                <h3 className="font-semibold text-slate-900">Not available from the current data sources</h3>
-                <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">
-                  The statistics dataset stores career totals, and the data provider's player profile stores totals
-                  too. Neither lists individual matches, so none are shown rather than invented.
-                </p>
-              </div>
+            <section className="mt-4 text-sm text-slate-500">
+
+              Individual match history is unavailable in this dataset.
+
             </section>
           </>
         )}

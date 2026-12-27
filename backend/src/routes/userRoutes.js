@@ -15,4 +15,5 @@ router.post("/favorites", favoriteController.addFavorite);
 
 router.delete("/favorites", favoriteController.removeFavorite);
 
+router.post("/notifications", require("../controllers/inboxController"));
 module.exports = router;

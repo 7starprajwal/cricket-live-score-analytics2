@@ -1,3 +1,4 @@
+import { getAccessToken, setStoredUser } from "../../utils/storage";
 import {
   Bell,
   CheckCircle2,
@@ -17,7 +18,7 @@ import {
 import { useAuth } from "../../context/AuthContext";
 
 const Settings = () => {
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
 
   const [theme, setTheme] = useState(
     user?.preferences?.theme || "light"
@@ -30,12 +31,6 @@ const Settings = () => {
   const [language, setLanguage] = useState(
     user?.preferences?.language || "en"
   );
-
-  const [emailNotifications, setEmailNotifications] =
-    useState(true);
-
-  const [matchNotifications, setMatchNotifications] =
-    useState(true);
 
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -75,12 +70,17 @@ const Settings = () => {
     setError("");
 
     try {
-      await updatePreferences({
+      const token = getAccessToken();
+      const response = await updatePreferences({
         theme,
         accentColor,
         language,
       });
 
+      if (!token || token !== getAccessToken()) return;
+      if (!response?.data?.user) throw new Error("Missing profile");
+      setStoredUser(response.data.user);
+      setUser(response.data.user);
       setSaved(true);
     } catch (err) {
       setError(
@@ -91,29 +91,6 @@ const Settings = () => {
       setSaving(false);
     }
   };
-
-  const Toggle = ({
-    enabled,
-    onChange,
-    label,
-  }) => (
-    <button
-      type="button"
-      onClick={() => onChange(!enabled)}
-      aria-label={`Toggle ${label}`}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-        enabled
-          ? "bg-blue-600"
-          : "bg-slate-300"
-      }`}
-    >
-      <span
-        className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm transition ${
-          enabled ? "left-6" : "left-1"
-        }`}
-      />
-    </button>
-  );
 
   return (
     <main className="min-h-[calc(100vh-160px)] bg-slate-50">
@@ -338,93 +315,6 @@ const Settings = () => {
 
           </section>
 
-          {/* Notifications */}
-          <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-
-            <div className="border-b border-slate-200 px-6 py-5">
-
-              <div className="flex items-center gap-3">
-
-                <div className="rounded-xl bg-green-50 p-3">
-                  <Bell className="h-5 w-5 text-green-600" />
-                </div>
-
-                <div>
-                  <h2 className="font-bold text-slate-900">
-                    Notifications
-                  </h2>
-
-                  <p className="mt-1 text-sm text-slate-500">
-                    Control how you receive cricket updates.
-                  </p>
-                </div>
-
-              </div>
-
-            </div>
-
-            <div className="divide-y divide-slate-100">
-
-              <div className="flex items-center justify-between gap-5 p-6">
-
-                <div className="flex items-start gap-4">
-
-                  <div className="rounded-xl bg-slate-100 p-3">
-                    <Bell className="h-5 w-5 text-slate-600" />
-                  </div>
-
-                  <div>
-                    <h3 className="font-bold text-slate-900">
-                      Email Notifications
-                    </h3>
-
-                    <p className="mt-1 text-sm text-slate-500">
-                      Receive important cricket updates through email.
-                    </p>
-                  </div>
-
-                </div>
-
-                <Toggle
-                  enabled={emailNotifications}
-                  onChange={setEmailNotifications}
-                  label="email notifications"
-                />
-
-              </div>
-
-              <div className="flex items-center justify-between gap-5 p-6">
-
-                <div className="flex items-start gap-4">
-
-                  <div className="rounded-xl bg-slate-100 p-3">
-                    <Bell className="h-5 w-5 text-slate-600" />
-                  </div>
-
-                  <div>
-                    <h3 className="font-bold text-slate-900">
-                      Live Match Notifications
-                    </h3>
-
-                    <p className="mt-1 text-sm text-slate-500">
-                      Receive important events from matches you follow.
-                    </p>
-                  </div>
-
-                </div>
-
-                <Toggle
-                  enabled={matchNotifications}
-                  onChange={setMatchNotifications}
-                  label="live match notifications"
-                />
-
-              </div>
-
-            </div>
-
-          </section>
-
           {/* Privacy & Security */}
           <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
 
@@ -558,7 +448,7 @@ const Settings = () => {
                 <p className="mt-1 text-sm leading-6 text-blue-800">
                   Guest users always receive the default light theme.
                   Registered users can customize theme, accent color,
-                  language and notification preferences.
+                  and language preferences.
                 </p>
 
               </div>

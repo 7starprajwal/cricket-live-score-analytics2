@@ -75,7 +75,9 @@ async function getCurrentMatches(req, res) {
     console.error("Current-match provider failed:", error.message);
 
     const reason =
-      error.code === "BUDGET_LOW"
+      error.code === "CRICKET_PROVIDER_COOLDOWN"
+        ? error.message
+        : error.code === "BUDGET_LOW"
         ? "The daily request budget for the live provider is nearly used up."
         : "The live provider could not be reached.";
 
@@ -89,6 +91,7 @@ async function getCurrentMatches(req, res) {
           source: "provider-stale-cache",
           stale: true,
           providerUnavailable: true,
+          retryAfterSeconds: Number(error.retryAfter) || null,
           warning: `${reason} Showing the last successful update.`,
         },
         "Showing last known matches because the live provider is unavailable"
@@ -104,6 +107,7 @@ async function getCurrentMatches(req, res) {
           source: "database-fallback",
           stale: true,
           providerUnavailable: true,
+          retryAfterSeconds: Number(error.retryAfter) || null,
           warning: `${reason} Showing stored matches; scores and status may be out of date.`,
         },
         "Showing stored matches because the live provider is unavailable"

@@ -35,10 +35,26 @@ const TIME_MODEL = 2;
 
 let inFlight = null;
 let liveInFlight = null;
+let liveFailure = null;
 let lastKnownBudget = { hitsToday: 0, hitsLimit: 0, at: 0 };
 let backfillPromise = null;
 
-let liveOffsets = [];
+let knownPages = [];
+let nextPage = 0;
+
+// Reserve a discovery slot for newly listed matches, even on a quiet day.
+function refreshOffsets(pages, cursor, now = Date.now(), limit = MAX_LIVE_PAGES) {
+  if (!pages.length) return [0];
+  const due = pages.filter(p => p.matches.some(m => {
+    const elapsed = now - Date.parse(m.dateTimeGMT);
+    return !m.matchStarted && !m.matchEnded && elapsed >= -600000 && elapsed < 3*3600000;
+  })).map(p => p.offset);
+  const ranked = livePageOffsets(pages, pages.length);
+  const discovery = pages[(limit === 1 ? Math.floor(cursor/2) : cursor) % pages.length].offset;
+  const priority = [...new Set([...due, ...ranked])];
+  if(limit === 1) return [cursor % 2 ? discovery : priority[0] ?? discovery];
+  return [...new Set([...priority.slice(0,limit-1), discovery, ...priority, 0])].slice(0, limit);
+}
 let liveRefreshedAt = 0;
 let fullFetchedAtMs = 0;
 
@@ -80,6 +96,7 @@ async function fetchAllPages(fetchPage = cricketApiService.getCurrentMatches) {
   let meta = first.meta;
   let partial = false;
   let warning = "";
+  let retryAfter = 0;
 
   while (loaded < totalRows) {
     if (pagesFetched >= MAX_PAGES) {
@@ -103,7 +120,9 @@ async function fetchAllPages(fetchPage = cricketApiService.getCurrentMatches) {
     } catch (error) {
       console.error("Current matches: later page failed:", error.message);
       partial = true;
-      warning = `Only ${loaded} of ${totalRows} matches could be loaded because a later page failed.`;
+      retryAfter = Number(error.retryAfter) || 300;
+      warning = (error.code === "CRICKET_PROVIDER_COOLDOWN" ? error.message + " " : "") +
+        `Only ${loaded} of ${totalRows} matches were received. Some matches may be missing.`;
       break;
     }
 
@@ -126,6 +145,7 @@ async function fetchAllPages(fetchPage = cricketApiService.getCurrentMatches) {
     meta,
     partial,
     warning,
+    retryAfter,
     pages,
   };
 }
@@ -159,6 +179,8 @@ async function refreshLivePages(
   fetchPage = cricketApiService.getCurrentMatches
 ) {
   const updated = new Map();
+  const refreshedPages = [];
+  let failure = null;
   let meta = payload.meta || {};
 
   for (const offset of offsets) {
@@ -175,15 +197,19 @@ async function refreshLivePages(
         hitsLimit: page.meta.hitsLimit,
       };
 
+      refreshedPages.push({offset, matches:page.matches});
       for (const match of page.matches.map(enrichMatch)) {
+        match.lastSeenAt = new Date().toISOString();
         updated.set(String(match.id), match);
       }
     } catch (error) {
+      failure = error;
       console.error("Live page refresh failed:", error.message);
       break;
     }
   }
 
+  if (failure) return { payload, updatedMatches: [], failure };
   if (updated.size === 0) return { payload, updatedMatches: [] };
 
   const known = new Set();
@@ -204,6 +230,7 @@ async function refreshLivePages(
       meta,
       fetchedAt: new Date().toISOString(),
     },
+    refreshedPages,
     updatedMatches: Array.from(updated.values()),
   };
 }
@@ -266,24 +293,28 @@ async function syncToDatabase(matches) {
 /* ---------------- provider refresh ---------------- */
 
 async function refreshFromProvider() {
-  const { matches, meta, partial, warning, pages } = await fetchAllPages();
-  const enriched = matches.map(enrichMatch);
+  const { matches, meta, partial, warning, pages, retryAfter } = await fetchAllPages();
+  const seen = new Date().toISOString();
+  const enriched = matches.map(m => ({...enrichMatch(m),lastSeenAt:seen}));
 
   const payload = {
     matches: enriched,
     meta,
     fetchedAt: new Date().toISOString(),
     partial,
+    retryPending: Boolean(retryAfter),
     warning,
   };
 
   await syncToDatabase(enriched);
 
+  liveFailure = null;
   fullFetchedAtMs = Date.now();
   liveRefreshedAt = fullFetchedAtMs;
-  liveOffsets = livePageOffsets(pages);
+  knownPages = pages;
+  nextPage = 0;
 
-  cache.set(FRESH_KEY, payload, FRESH_TTL_SECONDS);
+  cache.set(FRESH_KEY, payload, retryAfter || FRESH_TTL_SECONDS);
 
   // A partial result must not replace a complete last-known-good copy.
   if (!partial || !cache.get(LAST_GOOD_KEY)) {
@@ -295,11 +326,13 @@ async function refreshFromProvider() {
 
 /** Runs the cheap live-page refresh when it is due. */
 async function maybeRefreshLive(fresh) {
+  if (liveInFlight) return liveInFlight;
   if (
-    liveOffsets.length === 0 ||
+    fresh.retryPending ||
     Date.now() - liveRefreshedAt < LIVE_REFRESH_MS ||
     budgetBlocked()
   ) {
+    if (liveFailure) throw liveFailure;
     return fresh;
   }
 
@@ -308,10 +341,22 @@ async function maybeRefreshLive(fresh) {
     liveRefreshedAt = Date.now();
 
     liveInFlight = (async () => {
-      const result = await refreshLivePages(fresh, liveOffsets);
+      const offsets = refreshOffsets(knownPages, nextPage);
+      const result = await refreshLivePages(fresh, offsets);
 
-      if (result.updatedMatches.length === 0) return fresh;
+      if (!result.updatedMatches.length) {
+        liveFailure = result.failure || new Error("No current scores received");
+        liveRefreshedAt = Date.now() - LIVE_REFRESH_MS +
+          Math.min(LIVE_REFRESH_MS, (liveFailure.retryAfter || 60) * 1000);
+        throw liveFailure;
+      }
+      liveFailure = null;
 
+      nextPage++;
+      for (const page of result.refreshedPages) {
+        const idx = knownPages.findIndex(p => p.offset === page.offset);
+        if (idx >= 0) knownPages[idx] = page;
+      }
       await syncToDatabase(result.updatedMatches);
 
       const remaining = Math.max(
@@ -320,7 +365,7 @@ async function maybeRefreshLive(fresh) {
       );
 
       cache.set(FRESH_KEY, result.payload, remaining);
-      cache.set(LAST_GOOD_KEY, result.payload, LAST_GOOD_TTL_SECONDS);
+      if (!result.payload.partial) cache.set(LAST_GOOD_KEY, result.payload, LAST_GOOD_TTL_SECONDS);
 
       return result.payload;
     })().finally(() => {
@@ -491,6 +536,7 @@ function backfillUnclassified() {
 module.exports = {
   MAX_PAGES,
   fetchAllPages,
+  refreshOffsets,
   livePageOffsets,
   refreshLivePages,
   reinterpretLocalAsUtc,

@@ -10,7 +10,6 @@ import {
   getAccessToken,
   setAccessToken,
   removeAccessToken,
-  getStoredUser,
   setStoredUser,
   removeStoredUser,
 } from "../utils/storage";
@@ -18,7 +17,7 @@ import {
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(getStoredUser());
+  const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const isAuthenticated = Boolean(user);
@@ -75,59 +74,58 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const loadUser = async () => {
-    try {
-      const token = getAccessToken();
-
-      if (!token) {
-        setLoading(false);
-        return;
-      }
-
-      const data = await getCurrentUser();
-
-      const currentUser =
-        data?.data?.user ||
-        data?.data ||
-        data?.user ||
-        null;
-
-      if (currentUser) {
-        setStoredUser(currentUser);
-        setUser(currentUser);
-      }
-    } catch (error) {
-      try {
-        const refreshData = await refreshAccessToken();
-
-        if (refreshData?.data?.accessToken) {
-          setAccessToken(refreshData.data.accessToken);
-
-          const data = await getCurrentUser();
-
-          const currentUser =
-            data?.data?.user ||
-            data?.data ||
-            data?.user ||
-            null;
-
-          if (currentUser) {
-            setStoredUser(currentUser);
-            setUser(currentUser);
-          }
-        }
-      } catch {
-        removeAccessToken();
-        removeStoredUser();
-        setUser(null);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadUser();
+    let active = true;
+    let token = getAccessToken();
+    const current = () => active && getAccessToken() === token;
+
+    async function restore() {
+      try {
+        if (!token) {
+          removeStoredUser();
+          return;
+        }
+        let result;
+        let replacement;
+        try {
+          result = await getCurrentUser();
+        } catch (error) {
+          if (!current() || error.response?.status !== 401) throw error;
+          const refreshed = await refreshAccessToken();
+          replacement = refreshed?.data?.accessToken;
+          if (!current()) return;
+          if (!replacement) throw new Error("Refresh failed");
+          token = replacement;
+          setAccessToken(replacement);
+          result = await getCurrentUser();
+        }
+        if (!active || getAccessToken() !== (replacement || token)) return;
+        const account = result?.data?.user;
+        if (!account?.id && !account?._id) throw new Error("Account missing");
+        setStoredUser(account);
+        setUser(account);
+      } catch {
+        if (active && getAccessToken() === token) {
+          removeAccessToken();
+          removeStoredUser();
+          setUser(null);
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    function onStorage(event) {
+      if (event.key === null || event.key === "cricket_access_token") {
+        if (!getAccessToken()) setUser(null);
+        else if (getAccessToken() !== token) window.location.reload();
+      }
+    }
+    window.addEventListener("storage", onStorage);
+    restore();
+    return () => {
+      active = false;
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   const value = {

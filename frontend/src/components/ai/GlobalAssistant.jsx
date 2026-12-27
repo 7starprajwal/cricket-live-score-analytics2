@@ -1,3 +1,6 @@
+import { useNavigate as useNav6K } from "react-router-dom";
+import { destination6K } from "../../services/aiService";
+import VoiceCall from "./VoiceCall";
 import {
   useCallback,
   useEffect,
@@ -78,7 +81,65 @@ function routeContext(pathname, search) {
   return { kind: "general" };
 }
 
+import {
+  useAuth
+} from "../../context/AuthContext";
+
 export default function GlobalAssistant() {
+
+  const {
+    user,
+    loading: authLoading
+  } = useAuth();
+
+  const page = useLocation();
+
+  if (authLoading || /^\/ai\/?$/.test(page.pathname)) {
+
+    return null;
+
+  }
+
+  return (
+
+    <ChatPanel
+
+      key={
+
+        user?._id ||
+
+        user?.id ||
+
+        user?.userId ||
+
+        (user ? "member" : "guest")
+
+      }
+
+    />
+
+  );
+
+}
+
+function ChatPanel() {
+
+  const {
+    user: voiceUser,
+    loading: voiceAuthLoading
+  } = useAuth();
+
+  const canUseVoice = Boolean(
+    voiceUser && !voiceAuthLoading
+  );
+
+  const go6K=useNav6K();
+
+  const [chatId, setChatId] = useState(
+
+    () => crypto.randomUUID()
+
+  );
   const { pathname, search } = useLocation();
 
   const ctx = useMemo(
@@ -91,7 +152,10 @@ export default function GlobalAssistant() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [language, setLanguage] = useState("en-IN");
+  const [language, setLanguage] = useState(() => (voiceUser?.preferences?.language || "en") + "-IN");
+  useEffect(() => {
+    setLanguage((voiceUser?.preferences?.language || "en") + "-IN");
+  }, [voiceUser?.preferences?.language]);
   const [micNoticeSeen, setMicNoticeSeen] = useState(false);
 
   const bottomRef = useRef(null);
@@ -174,26 +238,40 @@ export default function GlobalAssistant() {
     setMessages((previous) => [...previous, userMessage]);
 
     try {
-      const history = messages.slice(-8).map(({ role, content }) => ({
+      const history = messages.slice(-16).map(({ role, content }) => ({
         role,
         content,
       }));
 
-      const languageInstruction =
-        `Answer entirely in ${selectedLanguage.instruction}. ` +
-        "Use natural, easy-to-understand language. " +
-        "For cricket questions, use only the match/player information " +
-        "provided by the backend. Do not invent live scores, deliveries, " +
-        "wickets, players, or commentary. If data is unavailable, say so. " +
-        "Keep the answer concise and suitable for reading aloud.";
-
       const data = await sendAssistantMessage({
-        question:
-          `${languageInstruction}\n\nUser question: ${question}`,
+
+        chatId,
+
+        question,
+
+        language: selectedLanguage.code.split("-")[0],
+
         history,
         matchId: ctx.matchId,
+        
+
         playerName: ctx.playerName,
+
       });
+
+      const target = destination6K(data);
+
+      if(target){
+
+        close();
+
+        go6K(target);
+
+        return;
+
+      }
+
+
 
       setMessages((previous) => [
         ...previous,
@@ -232,6 +310,8 @@ export default function GlobalAssistant() {
     if (busy) return;
 
     stopSpeaking();
+    setChatId(crypto.randomUUID());
+
     setMessages([]);
     setError("");
   };
@@ -382,7 +462,7 @@ export default function GlobalAssistant() {
                             : ""}
                         </span>
 
-                        {speechOutputSupported &&
+                        {canUseVoice && speechOutputSupported &&
                           (speakingId === message.id ? (
                             <button
                               type="button"
@@ -454,13 +534,13 @@ export default function GlobalAssistant() {
               </p>
             )}
 
-            {!micNoticeSeen && speechInputSupported && (
+            {canUseVoice && !micNoticeSeen && speechInputSupported && (
               <p className="mb-2 text-[10px] leading-4 text-slate-500">
-                Select your language before using the microphone.
+                Tap Voice to start a conversation.
               </p>
             )}
 
-            {!speechInputSupported && (
+            {canUseVoice && !speechInputSupported && (
               <p className="mb-2 text-[10px] text-slate-400">
                 Voice input is unavailable in this browser. You can still type.
               </p>
@@ -471,7 +551,7 @@ export default function GlobalAssistant() {
                 htmlFor="assistant-language"
                 className="text-xs font-medium text-slate-600"
               >
-                Response and microphone language
+                Language
               </label>
 
               <select
@@ -516,33 +596,9 @@ export default function GlobalAssistant() {
                 className="max-h-24 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-sm text-slate-800 outline-none placeholder:text-slate-400"
               />
 
-              {speechInputSupported && (
-                <button
-                  type="button"
-                  aria-label={listening ? "Stop voice input" : "Start voice input"}
-                  title={listening ? "Stop listening" : `Speak in ${selectedLanguage.label}`}
-                  onClick={() => {
-                    setMicNoticeSeen(true);
-                    if (listening) {
-                      stopListening();
-                    } else {
-                      start(language);
-                    }
-                  }}
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
-                    listening
-                      ? "bg-red-100 text-red-600"
-                      : "text-slate-500 hover:bg-slate-200"
-                  }`}
-                >
-                  {listening ? (
-                    <Square className="h-4 w-4" />
-                  ) : (
-                    <Mic className="h-5 w-5" />
-                  )}
-                </button>
-              )}
-
+              {canUseVoice && (
+<VoiceCall key={language} disabled={busy} language={language} matchId={ctx.matchId} playerName={ctx.playerName} />
+)}
               <button
                 type="button"
                 aria-label="Send question"

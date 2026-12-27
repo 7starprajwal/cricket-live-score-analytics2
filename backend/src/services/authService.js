@@ -23,6 +23,7 @@ function sanitizeUser(user) {
 function createTokens(user) {
   const payload = {
     userId: user._id.toString(),
+    accessVersion: user.accessVersion ?? 0,
     role: user.role,
   };
 
@@ -130,7 +131,7 @@ async function refreshAccessToken(refreshToken) {
     );
   }
 
-  if (user.refreshToken !== refreshToken) {
+  if ((decoded.accessVersion ?? 0) !== (user.accessVersion ?? 0) || user.refreshToken !== refreshToken) {
     throw new Error("Invalid refresh token");
   }
 
@@ -189,6 +190,14 @@ async function updatePreferences(
 
   if (!user || !user.isActive) {
     throw new Error("User not found");
+  }
+
+  if (preferences.name !== undefined) {
+    const name = typeof preferences.name === "string" ? preferences.name.trim() : "";
+    if (name.length < 2 || name.length > 80) {
+      throw new Error("Enter a name with 2 to 80 characters.");
+    }
+    user.name = name;
   }
 
   if (preferences.theme !== undefined) {

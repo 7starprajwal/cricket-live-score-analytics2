@@ -1,3 +1,7 @@
+import { useEffect as useVoiceCleanup } from "react";
+import { useNavigate as useNav6K } from "react-router-dom";
+import { destination6K } from "../../services/aiService";
+import VoiceCall from "../../components/ai/VoiceCall";
 
 import { useRef, useState } from "react";
 import {
@@ -17,13 +21,82 @@ import {
 import { sendAssistantMessage } from "../../services/aiService";
 
 const suggestions = [
-  "What is a powerplay in cricket?",
-  "Explain the Duckworth-Lewis-Stern method.",
-  "Who are the best performers in recent matches?",
-  "How do cricket win predictions work?",
+  "Who won the Orange Cap in IPL 2025?",
+  "Compare King Kohli and Hitman in IPL 2025",
+  "Who took the most wickets in IPL 2025?",
+  "How many runs did Virat Kohli score in IPL 2025?",
 ];
 
+import {
+  useAuth
+} from "../../context/AuthContext";
+
 const AIAssistant = () => {
+  const go6K=useNav6K();
+
+  const {
+    user,
+    loading: authLoading
+  } = useAuth();
+
+  if (authLoading) {
+
+    return null;
+
+  }
+
+  return (
+
+    <ChatPanel
+
+      key={
+
+        user?._id ||
+
+        user?.id ||
+
+        user?.userId ||
+
+        (user ? "member" : "guest")
+
+      }
+
+    />
+
+  );
+
+}
+
+function ChatPanel() {
+
+  useVoiceCleanup(() => {
+
+    return () => {
+
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+
+    };
+
+  }, []);
+
+
+  const {
+    user: voiceUser,
+    loading: voiceAuthLoading
+  } = useAuth();
+
+  const canUseVoice = Boolean(
+    voiceUser && !voiceAuthLoading
+  );
+
+
+  const [chatId, setChatId] = useState(
+
+    () => crypto.randomUUID()
+
+  );
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -34,9 +107,11 @@ const AIAssistant = () => {
 
   const scrollToBottom = () => {
     requestAnimationFrame(() => {
-      messagesEndRef.current?.scrollIntoView({
+      const list = messagesEndRef.current?.parentElement;
+
+      list?.scrollTo({
         behavior: "smooth",
-        block: "end",
+        top: list.scrollHeight,
       });
     });
   };
@@ -61,15 +136,29 @@ const AIAssistant = () => {
 
     try {
       // Send recent conversation context to the backend.
-      const history = messages.slice(-8).map(({ role, content }) => ({
+      const history = messages.slice(-16).map(({ role, content }) => ({
         role,
         content,
       }));
 
       const result = await sendAssistantMessage({
+
+        chatId,
         question: trimmedMessage,
         history,
       });
+
+      
+
+      const target = destination6K(result);
+
+      if(target){
+
+        go6K(target);
+
+        return;
+
+      }
 
       const answer =
         typeof result?.answer === "string"
@@ -104,7 +193,7 @@ const AIAssistant = () => {
     } finally {
       setLoading(false);
       scrollToBottom();
-      inputRef.current?.focus();
+      inputRef.current?.focus({preventScroll:true});
     }
   };
 
@@ -118,12 +207,19 @@ const AIAssistant = () => {
   const handleClearChat = () => {
     if (loading) return;
 
+    setChatId(crypto.randomUUID());
+
     setMessages([]);
     setError("");
     setMessage("");
   };
 
   const handleSpeak = (text) => {
+
+    if (!canUseVoice) {
+      return;
+    }
+
     if (!("speechSynthesis" in window)) {
       setError("Speech playback is not supported in this browser.");
       return;
@@ -139,62 +235,27 @@ const AIAssistant = () => {
     window.speechSynthesis.speak(utterance);
   };
 
-  const handleVoiceInput = () => {
-    const SpeechRecognition =
-      window.SpeechRecognition || window.webkitSpeechRecognition;
-
-    if (!SpeechRecognition) {
-      setError(
-        "Voice input is not supported in this browser. Try a supported version of Chrome or Edge."
-      );
-      return;
-    }
-
-    const recognition = new SpeechRecognition();
-    recognition.lang = "en-IN";
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-
-    recognition.onstart = () => setError("");
-
-    recognition.onresult = (event) => {
-      const transcript = event.results[0][0].transcript;
-      setMessage(transcript);
-    };
-
-    recognition.onerror = (event) => {
-      setError(`Voice input failed: ${event.error}. You can type your question instead.`);
-    };
-
-    recognition.start();
-  };
-
   return (
-    <div className="min-h-screen bg-slate-950 px-4 py-6 text-white sm:px-6 lg:px-8">
-      <div className="mx-auto flex max-w-6xl flex-col">
+    <div className="ai-room min-h-0 bg-slate-950 px-4 pt-3 text-white sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-full max-w-3xl flex-col">
         {/* Header */}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="mb-1 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
               <Brain size={27} />
             </div>
 
             <div>
-              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              <h1 className="text-lg font-bold tracking-tight sm:text-2xl">
                 Cricket AI Assistant
               </h1>
-              <p className="mt-1 text-sm text-slate-400">
-                Your intelligent cricket companion
+              <p className="mt-1 hidden text-sm text-slate-400 sm:block">
+                Scores, statistics and conversations
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-              Gemini AI
-            </span>
-
             <button
               type="button"
               onClick={handleClearChat}
@@ -208,79 +269,32 @@ const AIAssistant = () => {
           </div>
         </div>
 
-        {/* Introduction */}
-        <div className="mb-6 rounded-2xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
-          <div className="flex items-start gap-4">
-            <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400 sm:flex">
-              <Sparkles size={23} />
-            </div>
+        
 
-            <div>
-              <h2 className="mb-2 text-lg font-semibold">
-                Ask anything about cricket
-              </h2>
-              <p className="max-w-3xl text-sm leading-6 text-slate-400">
-                Explore cricket rules, match strategies, player statistics,
-                performance analysis, and prediction concepts. Ask a question
-                below to get started.
-              </p>
-            </div>
-          </div>
-        </div>
+        <div className="flex min-h-0 flex-1 flex-col">
 
-        {/* Chat area */}
-        <div className="flex min-h-[420px] flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/50">
-          <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-            <div className="flex items-center gap-3">
-              <Bot className="text-emerald-400" size={22} />
-              <div>
-                <p className="font-semibold">AI Chat</p>
-                <p className="text-xs text-slate-500">
-                  Ask a cricket question
-                </p>
-              </div>
-            </div>
-
-            <span className="text-xs text-slate-500">
-              {messages.length} messages
-            </span>
-          </div>
-
-          <div className="flex-1 space-y-5 p-4 sm:p-6">
+          <div className="ai-messages min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain py-4 sm:px-4">
             {messages.length === 0 ? (
-              <div className="flex min-h-[290px] flex-col items-center justify-center py-8 text-center">
-                <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-3xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
-                  <Bot size={34} />
-                </div>
+              
 
-                <h3 className="text-lg font-semibold">
-                  How can I help you today?
-                </h3>
+              <div className="flex min-h-[90%] flex-col items-center justify-center text-center">
 
-                <p className="mt-2 max-w-md text-sm leading-6 text-slate-400">
-                  Choose a suggested question or type your own cricket-related
-                  question below.
+                <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+
+                  Ask Cricket AI
+
+                </h2>
+
+                <p className="mt-3 text-sm text-slate-400">
+
+                  {canUseVoice ? "Type a question or tap Voice to talk." : "Ask about a match, a player or anything else."}
+
                 </p>
 
-                <div className="mt-6 grid w-full max-w-2xl gap-3 sm:grid-cols-2">
-                  {suggestions.map((suggestion) => (
-                    <button
-                      key={suggestion}
-                      type="button"
-                      onClick={() => handleSend(suggestion)}
-                      disabled={loading}
-                      className="group flex items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-950/60 p-4 text-left text-sm text-slate-300 transition hover:border-emerald-500/50 hover:bg-emerald-500/5 disabled:opacity-50"
-                    >
-                      <span>{suggestion}</span>
-                      <ChevronRight
-                        size={17}
-                        className="shrink-0 text-slate-500 transition group-hover:translate-x-1 group-hover:text-emerald-400"
-                      />
-                    </button>
-                  ))}
-                </div>
               </div>
+
             ) : (
+
               messages.map((chatMessage) => {
                 const isUser = chatMessage.role === "user";
 
@@ -303,14 +317,14 @@ const AIAssistant = () => {
                           ? "rounded-tr-sm bg-emerald-600 text-white"
                           : chatMessage.isError
                           ? "rounded-tl-sm border border-red-500/20 bg-red-500/10 text-red-200"
-                          : "rounded-tl-sm border border-slate-700 bg-slate-800/80 text-slate-200"
+                          : "text-slate-200"
                       }`}
                     >
-                      <p className="whitespace-pre-wrap break-words text-sm leading-7">
+                      <p className="whitespace-pre-wrap break-words text-base leading-7">
                         {chatMessage.content}
                       </p>
 
-                      {!isUser && !chatMessage.isError && (
+                      {canUseVoice && !isUser && !chatMessage.isError && (
                         <button
                           type="button"
                           onClick={() => handleSpeak(chatMessage.content)}
@@ -346,7 +360,7 @@ const AIAssistant = () => {
               </div>
             )}
 
-            <div ref={messagesEndRef} />
+            {messages.length > 0 && <div ref={messagesEndRef} />}
           </div>
 
           {/* Error status */}
@@ -373,32 +387,24 @@ const AIAssistant = () => {
               event.preventDefault();
               handleSend();
             }}
-            className="border-t border-slate-800 bg-slate-950/70 p-4 sm:p-5"
+            className="shrink-0 bg-slate-950 py-3"
           >
-            <div className="flex items-end gap-2 rounded-2xl border border-slate-700 bg-slate-900 p-2 focus-within:border-emerald-500/60">
+            <div className="flex items-end gap-2 rounded-3xl border border-slate-700 bg-slate-900 p-3 focus-within:border-emerald-500/60">
               <textarea
                 ref={inputRef}
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Ask a question about cricket..."
+                placeholder="Ask anything..."
                 rows={1}
                 disabled={loading}
                 aria-label="Your cricket question"
-                className="max-h-32 min-h-11 flex-1 resize-y bg-transparent px-3 py-3 text-sm text-white outline-none placeholder:text-slate-500 disabled:opacity-60"
+                className="max-h-32 min-h-11 min-w-0 flex-1 resize-y bg-transparent px-3 py-3 text-sm text-white outline-none placeholder:text-slate-500 disabled:opacity-60"
               />
 
-              <button
-                type="button"
-                onClick={handleVoiceInput}
-                disabled={loading}
-                title="Speak your question"
-                aria-label="Speak your question"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-800 hover:text-emerald-400 disabled:opacity-40"
-              >
-                <Mic size={20} />
-              </button>
-
+              {canUseVoice && (
+<VoiceCall language={voiceUser?.preferences?.language || "en"} disabled={loading} />
+)}
               <button
                 type="submit"
                 disabled={loading || !message.trim()}

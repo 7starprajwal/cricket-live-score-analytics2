@@ -1,52 +1,55 @@
-import { Routes, Route } from "react-router-dom";
+import { lazy, Suspense } from "react";
+import { Routes, Route, Link, useLocation } from "react-router-dom";
 
 // Public pages
 import Home from "../pages/Home";
 
-import LiveMatches from "../pages/matches/LiveMatches";
-import Matches from "../pages/matches/Matches";
-import MatchDetails from "../pages/matches/MatchDetails";
-import ScorecardPage from "../pages/matches/ScorecardPage";
-import CommentaryPage from "../pages/matches/CommentaryPage";
+const LiveMatches = lazy(() => import("../pages/matches/LiveMatches"));
+const Matches = lazy(() => import("../pages/matches/Matches"));
+const MatchDetails = lazy(() => import("../pages/matches/MatchDetails"));
+const ScorecardPage = lazy(() => import("../pages/matches/ScorecardPage"));
+const CommentaryPage = lazy(() => import("../pages/matches/CommentaryPage"));
 
-import Players from "../pages/players/Players";
-import PlayerDetails from "../pages/players/PlayerDetails";
-import PlayerComparisonPage from "../pages/players/PlayerComparisonPage";
+const Players = lazy(() => import("../pages/players/Players"));
+const PlayerDetails = lazy(() => import("../pages/players/PlayerDetails"));
+const PlayerComparisonPage = lazy(() => import("../pages/players/PlayerComparisonPage"));
 
-import Teams from "../pages/teams/Teams";
-import TeamDetails from "../pages/teams/TeamDetails";
+const Teams = lazy(() => import("../pages/teams/Teams"));
+const TeamDetails = lazy(() => import("../pages/teams/TeamDetails"));
 
-import Series from "../pages/series/Series";
-import SeriesDetails from "../pages/series/SeriesDetails";
+const Series = lazy(() => import("../pages/series/Series"));
+const SeriesDetails = lazy(() => import("../pages/series/SeriesDetails"));
 
-import Analytics from "../pages/analytics/Analytics";
-import Predictions from "../pages/analytics/Predictions";
+const Analytics = lazy(() => import("../pages/analytics/Analytics"));
+const Predictions = lazy(() => import("../pages/analytics/Predictions"));
 
-import AIAssistant from "../pages/ai/AIAssistant";
+const AIAssistant = lazy(() => import("../pages/ai/AIAssistant"));
 
 // Authentication
-import Login from "../pages/auth/Login";
-import Register from "../pages/auth/Register";
-import ForgotPassword from "../pages/auth/ForgotPassword";
+const Login = lazy(() => import("../pages/auth/Login"));
+const Register = lazy(() => import("../pages/auth/Register"));
+const ForgotPassword = lazy(() => import("../pages/auth/ForgotPassword"));
 
 // Logged-in user
-import Profile from "../pages/profile/Profile";
-import Favorites from "../pages/profile/Favorites";
-import Notifications from "../pages/profile/Notifications";
-import Settings from "../pages/profile/Settings";
+const Profile = lazy(() => import("../pages/profile/Profile"));
+const Favorites = lazy(() => import("../pages/profile/Favorites"));
+const Notifications = lazy(() => import("../pages/profile/Notifications"));
+const Settings = lazy(() => import("../pages/profile/Settings"));
 
 // Admin
-import AdminDashboard from "../pages/admin/AdminDashboard";
-import AdminUsers from "../pages/admin/AdminUsers";
-import AdminMatches from "../pages/admin/AdminMatches";
-import AdminAnalytics from "../pages/admin/AdminAnalytics";
+const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboard"));
+const AdminUsers = lazy(() => import("../pages/admin/AdminUsers"));
+const AdminMatches = lazy(() => import("../pages/admin/AdminMatches"));
+const AdminAnalytics = lazy(() => import("../pages/admin/AdminAnalytics"));
 
 // Route guards
 import ProtectedRoute from "./ProtectedRoute";
 import AdminRoute from "./AdminRoute";
 
 const AppRoutes = () => {
+  const location = useLocation();
   return (
+    <Suspense fallback={<main role="status" className="mx-auto min-h-80 max-w-6xl p-8 text-slate-600">Loading page…</main>}>
     <Routes>
 
       {/* =====================================================
@@ -66,7 +69,7 @@ const AppRoutes = () => {
 
       <Route
         path="/matches"
-        element={<Matches />}
+        element={<Matches key={location.key} />}
       />
 
       <Route
@@ -87,7 +90,7 @@ const AppRoutes = () => {
       {/* Players */}
       <Route
         path="/players"
-        element={<Players />}
+        element={<Players key={location.key} />}
       />
 
       <Route
@@ -214,7 +217,14 @@ const AppRoutes = () => {
 
       </Route>
 
+      <Route path="*" element={
+        <main className="mx-auto max-w-4xl px-5 py-24 text-center">
+          <h1 className="mb-6 text-3xl font-bold">Page not found</h1>
+          <Link className="font-semibold text-emerald-700 underline" to="/">Return to match centre</Link>
+        </main>
+      } />
     </Routes>
+    </Suspense>
   );
 };
 

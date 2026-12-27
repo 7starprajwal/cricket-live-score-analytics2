@@ -466,6 +466,8 @@ export function mergeMatches(
 
     const key = getMatchId(match);
     const previous = map.get(key) || {};
+    const seen = match.lastSeenAt ?? match.lastSyncedAt ?? providerFetchedAt;
+    if (Date.parse(previous.lastSeenAt) > Date.parse(seen)) return;
 
     map.set(key, {
       ...previous,
@@ -473,7 +475,7 @@ export function mergeMatches(
       teams: match.teams?.length ? match.teams : previous.teams,
       teamInfo: match.teamInfo?.length ? match.teamInfo : previous.teamInfo,
       score: match.score?.length ? match.score : previous.score,
-      lastSeenAt: providerFetchedAt ?? previous.lastSeenAt ?? null,
+      lastSeenAt: seen ?? previous.lastSeenAt ?? null,
     });
   });
 

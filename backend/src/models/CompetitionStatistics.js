@@ -1,5 +1,10 @@
 const mongoose = require("mongoose");
 
+const {
+  COMPETITION_STATISTICS_COLLECTION,
+} = require("../config/competitionCollections");
+
+
 const statisticsSchema = new mongoose.Schema(
   {
     matches: { type: Number, default: 0 },
@@ -8,8 +13,8 @@ const statisticsSchema = new mongoose.Schema(
     runs: { type: Number, default: 0 },
     balls: { type: Number, default: 0 },
     highestScore: { type: Number, default: 0 },
-    average: { type: Number, default: 0 },
-    strikeRate: { type: Number, default: 0 },
+    average: { type: Number, default: null, min: 0 },
+    strikeRate: { type: Number, default: null, min: 0 },
 
     hundreds: { type: Number, default: 0 },
     fifties: { type: Number, default: 0 },
@@ -19,9 +24,9 @@ const statisticsSchema = new mongoose.Schema(
     wickets: { type: Number, default: 0 },
     runsConceded: { type: Number, default: 0 },
     ballsBowled: { type: Number, default: 0 },
-    bowlingAverage: { type: Number, default: 0 },
-    economy: { type: Number, default: 0 },
-    bowlingStrikeRate: { type: Number, default: 0 },
+    bowlingAverage: { type: Number, default: null, min: 0 },
+    economy: { type: Number, default: null, min: 0 },
+    bowlingStrikeRate: { type: Number, default: null, min: 0 },
 
     fiveWickets: { type: Number, default: 0 },
     tenWickets: { type: Number, default: 0 },
@@ -31,6 +36,39 @@ const statisticsSchema = new mongoose.Schema(
   },
   { _id: false }
 );
+
+
+// ============================================================
+// BATTING SPECIFIC STATISTICS
+// ============================================================
+
+const battingStatisticsSchema = statisticsSchema.clone();
+
+battingStatisticsSchema.add({
+
+  outs: {
+
+    type: Number,
+
+    default: null,
+
+    min: 0,
+
+    validate: {
+
+      validator: function (value) {
+
+        return value == null || Number.isInteger(value);
+
+      },
+
+      message: "Batting outs must be a non-negative integer"
+
+    }
+
+  }
+
+});
 
 const competitionStatisticsSchema = new mongoose.Schema(
   {
@@ -69,7 +107,7 @@ const competitionStatisticsSchema = new mongoose.Schema(
 
     format: {
       type: String,
-      enum: ["test", "odi", "t20", "unknown"],
+      enum: ["test", "odi", "t20", "mdm", "unknown"],
       default: "unknown",
       index: true,
     },
@@ -81,7 +119,7 @@ const competitionStatisticsSchema = new mongoose.Schema(
     },
 
     batting: {
-      type: statisticsSchema,
+      type: battingStatisticsSchema,
       default: () => ({}),
     },
 
@@ -141,7 +179,8 @@ const CompetitionStatistics =
   mongoose.models.CompetitionStatistics ||
   mongoose.model(
     "CompetitionStatistics",
-    competitionStatisticsSchema
+    competitionStatisticsSchema,
+    COMPETITION_STATISTICS_COLLECTION
   );
 
 module.exports = CompetitionStatistics;

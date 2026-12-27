@@ -62,6 +62,7 @@ export default function useMatchFeed({ autoRefresh = true } = {}) {
         databaseResult.status === "rejected" &&
         providerResult.status === "rejected"
       ) {
+        provider.failed = true;
         throw databaseResult.reason || providerResult.reason;
       }
 
@@ -144,6 +145,8 @@ export default function useMatchFeed({ autoRefresh = true } = {}) {
     notice,
     updatedAt,
     refresh,
+    feedPaused: Boolean(error || providerRef.current.failed || providerRef.current.payload?.stale ||
+      providerRef.current.payload?.fallback || providerRef.current.payload?.providerUnavailable),
     providerFetchedAt: providerRef.current.fetchedAt,
   };
 }

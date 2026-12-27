@@ -89,7 +89,7 @@ export default function LiveMatches() {
     loading,
     refreshing,
     error,
-    notice,
+    notice, feedPaused,
     updatedAt,
     refresh,
     providerFetchedAt,
@@ -120,8 +120,12 @@ export default function LiveMatches() {
   );
 
   const filtered = useMemo(
-    () => sortMatches(filterMatches(base, { category, status })),
-    [base, category, status]
+    () => sortMatches(filterMatches(base, { category, status })).map(match =>
+      feedPaused && match.liveState === "live"
+        ? { ...match, liveState: "stale", liveReason: match.liveConflicting ? match.liveReason : "" }
+        : match
+    ),
+    [base, category, status, feedPaused]
   );
 
   const groups = useMemo(() => groupBySeries(filtered), [filtered]);
@@ -239,7 +243,7 @@ export default function LiveMatches() {
                   : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
               }`}
             >
-              {item.label} ({initialLoading ? "—" : counts.status[item.value]})
+              {feedPaused && item.value === "live" ? "Last known live" : item.label} ({initialLoading ? "—" : counts.status[item.value]})
             </button>
           ))}
         </section>

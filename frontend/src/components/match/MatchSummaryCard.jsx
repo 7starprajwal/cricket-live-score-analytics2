@@ -25,8 +25,9 @@ const STATUS_LINE = {
   unknown: "border-slate-200 bg-slate-50 text-slate-600",
 };
 
-export default function MatchSummaryCard({ match }) {
+export default function MatchSummaryCard({ match, feedNoticeVisible = false }) {
   const id = getMatchId(match);
+  const atStumps = match.liveState === "live" && /\bstumps\b/i.test(match?.status || "");
   const meta = STATE_META[match.liveState] || STATE_META.unknown;
   const parts = getTeamScores(match);
 
@@ -46,16 +47,16 @@ export default function MatchSummaryCard({ match }) {
   return (
     <Link
       to={`/matches/${encodeURIComponent(id)}`}
-      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
+      className="group flex h-full min-w-0 flex-col overflow-hidden bg-white transition-colors duration-200 hover:bg-emerald-50/40 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-4 pb-1 sm:px-5">
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-extrabold tracking-wide ${meta.badge}`}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-extrabold tracking-wide ${atStumps ? "border-amber-200 bg-amber-50 text-amber-700" : meta.badge}`}
         >
-          {match.liveState === "live" && (
+          {!atStumps && match.liveState === "live" && (
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />
           )}
-          {meta.label.toUpperCase()}
+          {atStumps ? "STUMPS" : meta.label.toUpperCase()}
         </span>
 
         <div className="flex items-center gap-1.5">
@@ -79,12 +80,14 @@ export default function MatchSummaryCard({ match }) {
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
-        <h3 className="text-sm font-extrabold leading-5 text-slate-900 group-hover:text-emerald-800">
+      <div className="flex flex-1 flex-col px-3 pb-4 pt-2 sm:px-5">
+        <h3 className="text-sm font-semibold leading-6 text-slate-600 transition-colors group-hover:text-emerald-800 sm:text-base">
           {match.name || "Cricket match"}
         </h3>
 
-        <div className="mt-4 space-y-3">
+        {/* MATCH INTERFACE 6P1 */}
+
+        <div className="mt-3 space-y-2.5 lg:max-w-3xl">
           {rows.map((entry, index) => {
             const image = match.teamInfo?.find(
               (item) =>
@@ -97,7 +100,7 @@ export default function MatchSummaryCard({ match }) {
             return (
               <div
                 key={`${entry.name}-${index}`}
-                className="flex items-center justify-between gap-3"
+                className="flex min-w-0 items-center justify-between gap-3 py-0.5"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   {image ? (
@@ -105,7 +108,7 @@ export default function MatchSummaryCard({ match }) {
                       src={image}
                       alt=""
                       loading="lazy"
-                      className="h-8 w-8 shrink-0 rounded-full border border-slate-100 bg-white object-contain"
+                      className="h-9 w-9 shrink-0 rounded-full border border-slate-100 bg-white object-contain"
                       onError={(event) => {
                         event.currentTarget.style.display = "none";
                       }}
@@ -116,14 +119,42 @@ export default function MatchSummaryCard({ match }) {
                     </span>
                   )}
 
-                  <span className="truncate text-sm font-semibold text-slate-700">
+                  <span className="break-words text-base font-semibold tracking-tight text-slate-900 sm:text-lg">
                     {entry.name}
                   </span>
                 </div>
 
                 {scoreText && (
-                  <span className="shrink-0 text-right text-sm font-black tabular-nums text-slate-900">
-                    {scoreText}
+                  <span className="max-w-[48%] text-right text-base font-bold tracking-tight tabular-nums text-slate-950 sm:text-xl">
+                    {String(scoreText)
+                      .split(/(\d+(?:\.\d+)? ov\b)/)
+                      .map((part, i) =>
+
+                        i % 2 ? (
+
+                          <span
+                            key={i}
+                            className="ml-1 text-xs font-medium text-slate-500 sm:text-sm"
+                          >
+                            {part}
+                          </span>
+
+                        ) : (
+
+                          <span
+                            key={i}
+                            className={
+                              /yet to bat|not started/i.test(part)
+                                ? "text-sm font-medium text-slate-500"
+                                : ""
+                            }
+                          >
+                            {part}
+                          </span>
+
+                        )
+
+                      )}
                     {entry.inferred?.length > 0 && (
                       <span
                         title="The provider labelled this innings with both team names. It is assigned to this team by elimination."
@@ -156,22 +187,33 @@ export default function MatchSummaryCard({ match }) {
         )}
 
         <p
-          className={`mt-4 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs font-semibold leading-5 ${
-            STATUS_LINE[match.liveState] || STATUS_LINE.unknown
+          className={`mt-3 flex items-start gap-2 py-1 text-xs font-semibold leading-5 sm:text-sm ${
+            atStumps
+              ? "text-amber-700"
+              : match.liveState === "live"
+              ? "text-emerald-700"
+              : match.liveState === "completed"
+              ? "text-slate-700"
+              : match.liveState === "upcoming"
+              ? "text-blue-700"
+              : "text-amber-700"
           }`}
         >
           <Activity size={14} className="mt-0.5 shrink-0" />
           <span>{match.status || "Match status unavailable"}</span>
         </p>
 
-        {showReason && (
+        {showReason && match.liveReason && !(feedNoticeVisible &&
+          match.liveState === "stale" &&
+          !match.liveConflicting &&
+          match.liveReason?.trim() === "Stored score. Live updates are temporarily unavailable.") && (
           <p className="mt-2 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800">
             <AlertTriangle size={14} className="mt-0.5 shrink-0" />
             <span>{match.liveReason}</span>
           </p>
         )}
 
-        <div className="mt-auto space-y-1.5 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500">
+        <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs leading-5 text-slate-500">
           {match.venue && (
             <p className="flex items-start gap-2">
               <MapPin size={14} className="mt-0.5 shrink-0" />

@@ -1,3 +1,7 @@
+import { Link } from "react-router-dom";
+import FavoriteToggle from "../../components/common/FavoriteToggle";
+import { getFavorites } from "../../services/userService";
+import { getAccessToken } from "../../utils/storage";
 import {
   ArrowRight,
   Heart,
@@ -11,7 +15,7 @@ import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 
 const Favorites = () => {
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
 
   const [activeTab, setActiveTab] = useState("matches");
   const [loading, setLoading] = useState(false);
@@ -43,14 +47,21 @@ const Favorites = () => {
     },
   ];
 
+  const [error, setError] = useState("");
   const handleRefresh = async () => {
+    const token = getAccessToken();
     setLoading(true);
-
-    await new Promise((resolve) =>
-      setTimeout(resolve, 500)
-    );
-
-    setLoading(false);
+    setError("");
+    try {
+      const response = await getFavorites();
+      const updated = response?.data?.favorites;
+      if (!updated) throw new Error();
+      if (token && token === getAccessToken()) setUser(current => current && ({ ...current, favorites: updated }));
+    } catch {
+      setError("Unable to refresh favorites.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const currentItems = favorites[activeTab];
@@ -59,6 +70,7 @@ const Favorites = () => {
     <main className="min-h-[calc(100vh-160px)] bg-slate-50">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
 
+        {error && <p role="alert" className="text-red-700">{error}</p>}
         {/* Header */}
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
 
@@ -86,7 +98,7 @@ const Favorites = () => {
             type="button"
             onClick={handleRefresh}
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-300 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-emerald-300 hover:text-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshCw
               className={`h-4 w-4 ${
@@ -116,8 +128,8 @@ const Favorites = () => {
                 </p>
               </div>
 
-              <div className="rounded-xl bg-blue-50 p-3">
-                <Trophy className="h-5 w-5 text-blue-600" />
+              <div className="rounded-xl bg-emerald-50 p-3">
+                <Trophy className="h-5 w-5 text-emerald-600" />
               </div>
 
             </div>
@@ -189,7 +201,7 @@ const Favorites = () => {
                     onClick={() => setActiveTab(tab.id)}
                     className={`flex min-w-fit items-center gap-2 border-b-2 px-5 py-4 text-sm font-semibold transition ${
                       active
-                        ? "border-blue-600 text-blue-600"
+                        ? "border-emerald-600 text-emerald-600"
                         : "border-transparent text-slate-500 hover:text-slate-900"
                     }`}
                   >
@@ -201,7 +213,7 @@ const Favorites = () => {
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs ${
                         active
-                          ? "bg-blue-50 text-blue-600"
+                          ? "bg-emerald-50 text-emerald-600"
                           : "bg-slate-100 text-slate-500"
                       }`}
                     >
@@ -251,7 +263,7 @@ const Favorites = () => {
                     ? "/players"
                     : "/teams"
                 }
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-blue-700"
+                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-700"
               >
                 Explore{" "}
                 {activeTab === "matches"
@@ -275,10 +287,10 @@ const Favorites = () => {
 
                   <div className="flex min-w-0 items-center gap-4">
 
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50">
 
                       {activeTab === "matches" && (
-                        <Trophy className="h-5 w-5 text-blue-600" />
+                        <Trophy className="h-5 w-5 text-emerald-600" />
                       )}
 
                       {activeTab === "players" && (
@@ -294,7 +306,7 @@ const Favorites = () => {
                     <div className="min-w-0">
 
                       <p className="truncate font-bold text-slate-900">
-                        {item}
+                        <Link className="hover:underline" to={"/" + activeTab + "/" + encodeURIComponent(item)}>{item}</Link>
                       </p>
 
                       <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
@@ -311,13 +323,7 @@ const Favorites = () => {
 
                   </div>
 
-                  <button
-                    type="button"
-                    className="shrink-0 rounded-xl border border-slate-200 bg-white p-2.5 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-500"
-                    title="Remove from favorites"
-                  >
-                    <Heart className="h-4 w-4 fill-current" />
-                  </button>
+                  <FavoriteToggle type={activeTab} id={item} />
 
                 </div>
               ))}
@@ -328,19 +334,19 @@ const Favorites = () => {
         </section>
 
         {/* Information */}
-        <section className="mt-6 rounded-2xl border border-blue-100 bg-blue-50 p-5">
+        <section className="mt-6 rounded-2xl border border-emerald-100 bg-emerald-50 p-5">
 
           <div className="flex items-start gap-3">
 
-            <Star className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
+            <Star className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
 
             <div>
 
-              <h3 className="font-bold text-blue-900">
+              <h3 className="font-bold text-emerald-900">
                 Your Favorites
               </h3>
 
-              <p className="mt-1 text-sm leading-6 text-blue-800">
+              <p className="mt-1 text-sm leading-6 text-emerald-800">
                 Favorite matches, players and teams are associated
                 with your account and can be used for personalized
                 notifications and cricket updates.

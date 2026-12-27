@@ -5,16 +5,98 @@ async function getPlayerCompetitionStats(
   competitionId,
   season = ""
 ) {
-  const filter = {
-    playerId,
-    competitionId,
-  };
+  // V2 PLAYER IDENTIFICATION SUPPORT
 
-  if (season) {
-    filter.season = season;
+  if (
+    typeof playerId !== "string" ||
+    typeof competitionId !== "string" ||
+    typeof season !== "string"
+  ) {
+    return null;
   }
 
-  return CompetitionStatistics.findOne(filter).lean();
+  const identifier = playerId.trim();
+
+  const competition = competitionId.trim();
+
+  const selectedSeason = season.trim();
+
+  if (
+    !identifier ||
+    !competition ||
+    identifier.length > 512 ||
+    competition.length > 300 ||
+    selectedSeason.length > 40
+  ) {
+    return null;
+  }
+
+  const filter = {
+    competitionId: competition,
+  };
+
+  if (selectedSeason) {
+    filter.season = selectedSeason;
+  }
+
+  // First try the exact stored player ID.
+
+  const directMatches = await CompetitionStatistics
+    .find({
+      ...filter,
+      playerId: identifier,
+    })
+    .limit(2)
+    .lean();
+
+  if (directMatches.length === 1) {
+    return directMatches[0];
+  }
+
+  if (directMatches.length > 1) {
+    return null;
+  }
+
+  // Support legacy competitionId:playerName IDs.
+
+  const legacyPrefix = competition + ":";
+
+  let playerName = identifier;
+
+  if (identifier.startsWith(legacyPrefix)) {
+
+    playerName = identifier
+      .slice(legacyPrefix.length)
+      .trim();
+
+  } else if (identifier.includes(":")) {
+
+    // Reject IDs belonging to another competition.
+
+    return null;
+
+  }
+
+  if (!playerName || playerName.length > 200) {
+
+    return null;
+
+  }
+
+  // Exact name lookup with ambiguity protection.
+
+  const nameMatches = await CompetitionStatistics
+    .find({
+      ...filter,
+      playerName,
+    })
+    .limit(2)
+    .lean();
+
+  return nameMatches.length === 1
+    ? nameMatches[0]
+    : null;
+
 }
 
 async function getCompetitionBattingLeaderboard(

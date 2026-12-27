@@ -126,13 +126,13 @@ function liveMetrics(info) {
 
 function StatCard({ title, value, note, icon: Icon, tone = "blue" }) {
   const tones = {
-    blue: "bg-blue-50 text-blue-600",
+    blue: "bg-emerald-50 text-emerald-600",
     green: "bg-green-50 text-green-600",
     red: "bg-red-50 text-red-600",
     amber: "bg-amber-50 text-amber-600",
   };
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-none">
       <div className="flex items-start justify-between">
         <div className="min-w-0">
           <p className="text-sm font-medium text-slate-500">{title}</p>
@@ -175,6 +175,11 @@ const Analytics = () => {
     setMatches((s) => ({ ...s, state: "loading", error: "" }));
     try {
       const response = await api.get("/cricket/matches/current");
+      const feed = response.data?.data ?? response.data;
+      if (feed?.stale || feed?.fallback || feed?.providerUnavailable) {
+        setMatches({ state: "error", list: [], error: feed.warning || "Live scores are paused. Try a historical example in Predictions." });
+        return;
+      }
       setMatches({ state: "ok", list: extractMatches(response), error: "" });
     } catch (err) {
       setMatches({ state: "error", list: [], error: err.response?.data?.message || "Could not load matches." });
@@ -196,7 +201,12 @@ const Analytics = () => {
   useEffect(() => { loadBoard(); }, [loadBoard]);
 
   const liveMatches = useMemo(
-    () => matches.list.filter((m) => getLiveState(m, { now: Date.now() }).state === "live"),
+    () => matches.list.filter((m) => {
+      const state = getLiveState(m, { now: Date.now() });
+      return state.state === "live" && !state.conflicting && !m.stale &&
+        !m.fallback && !m.providerUnavailable &&
+        !/\b(stumps|innings break|lunch|tea break|rain delay|play suspended|play stopped)\b/i.test(m.status || "");
+    }),
     [matches.list]
   );
   const international = matches.list.filter((m) => m.category === "international").length;
@@ -210,14 +220,12 @@ const Analytics = () => {
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-8">
           <div className="mb-2 flex items-center gap-2">
-            <BarChart3 className="h-6 w-6 text-blue-600" />
-            <span className="text-sm font-semibold uppercase tracking-wider text-blue-600">Cricket Intelligence</span>
+            <BarChart3 className="h-6 w-6 text-emerald-600" />
+            <span className="text-sm font-semibold uppercase tracking-wider text-emerald-600">Cricket Intelligence</span>
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Analytics</h1>
           <p className="mt-2 max-w-3xl text-slate-500">
-            Live status of the machine-learning service, the matches being tracked and player statistics from the
-            dataset. Every number here comes from your running backend.
-          </p>
+            Player rankings, tracked matches and model availability.</p>
         </div>
 
         {/* Summary */}
@@ -237,7 +245,7 @@ const Analytics = () => {
           />
           <StatCard
             title="Live now"
-            value={matches.state === "loading" ? "…" : liveMatches.length}
+            value={matches.state === "error" ? "Paused" : matches.state === "loading" ? "…" : liveMatches.length}
             note="Matches in play"
             icon={Activity}
             tone="red"
@@ -262,21 +270,21 @@ const Analytics = () => {
         )}
 
         {/* Models */}
-        <section className="mb-8 rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <section className="mb-8 rounded-2xl border border-slate-200 bg-white shadow-none">
           <div className="flex flex-col gap-4 border-b border-slate-200 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-purple-50 p-3"><Brain className="h-5 w-5 text-purple-600" /></div>
+              <div className="rounded-xl bg-emerald-50 p-3"><Brain className="h-5 w-5 text-emerald-600" /></div>
               <div>
                 <h2 className="font-bold text-slate-900">Machine Learning Models</h2>
-                <p className="mt-1 text-sm text-slate-500">Random forest models trained on Cricsheet data. Quality figures are on held-out test matches.</p>
+                <p className="mt-1 text-sm text-slate-500">Select a model to see its inputs and evaluation metrics.</p>
               </div>
             </div>
-            <Link to="/analytics/predictions" className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700">
+            <Link to="/analytics/predictions" className="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700">
               Open Predictions
             </Link>
           </div>
 
-          <div className="grid gap-4 p-6 md:grid-cols-2 xl:grid-cols-3">
+          <div className="divide-y divide-slate-200 px-5">
             {MODEL_INFO.map((model) => {
               const loaded = ml.loaded.includes(model.id);
               const info = ml.models[model.id];
@@ -285,9 +293,21 @@ const Analytics = () => {
               const features = Array.isArray(info?.features) ? info.features.length : null;
 
               return (
-                <div key={model.id} className="rounded-2xl border border-slate-200 p-5 transition hover:border-blue-300 hover:shadow-sm">
-                  <div className="mb-4 flex items-start justify-between gap-3">
-                    <div className="rounded-xl bg-blue-50 p-3"><Brain className="h-5 w-5 text-blue-600" /></div>
+                <details
+                  key={model.id}
+                  className="group py-4"
+                >
+
+                  <summary className="cursor-pointer font-semibold text-slate-900">
+
+                    {model.name}{" "}
+
+                    <span className="mr-2 text-xs font-medium text-slate-500">
+
+                      {model.kind}
+
+                    </span>
+
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${
                         ml.state === "loading"
@@ -300,9 +320,9 @@ const Analytics = () => {
                       {ml.state === "loading" ? <LoaderCircle className="h-3 w-3 animate-spin" /> : loaded ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
                       {ml.state === "loading" ? "Checking" : loaded ? "Loaded" : "Not loaded"}
                     </span>
-                  </div>
 
-                  <h3 className="font-bold leading-6 text-slate-900">{model.name}</h3>
+                  </summary>
+
                   <p className="mt-2 text-sm leading-6 text-slate-500">{model.description}</p>
 
                   <div className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-xs">
@@ -318,7 +338,7 @@ const Analytics = () => {
                         </div>
                       ))
                     ) : (
-                      <div className="flex justify-between"><span className="text-slate-400">Quality figures</span><span className="italic text-slate-400">not available to me</span></div>
+                      <div className="flex justify-between"><span className="text-slate-400">Quality figures</span><span className="italic text-slate-400">Not reported</span></div>
                     )}
                     {metrics && (
                       <p className="pt-1 text-[10px] text-slate-400">
@@ -331,7 +351,7 @@ const Analytics = () => {
                     </div>
                     {!model.onMatchPage && <p className="text-[11px] leading-4 text-slate-500">{model.why}</p>}
                   </div>
-                </div>
+                </details>
               );
             })}
           </div>
@@ -339,9 +359,9 @@ const Analytics = () => {
 
         <section className="grid gap-6 lg:grid-cols-2">
           {/* Leaderboard chart */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-none">
             <div className="mb-5 flex items-center gap-3">
-              <Trophy className="h-5 w-5 text-blue-600" />
+              <Trophy className="h-5 w-5 text-emerald-600" />
               <div>
                 <h2 className="font-bold text-slate-900">Top players</h2>
                 <p className="text-sm text-slate-500">From your Cricsheet statistics dataset</p>
@@ -349,20 +369,20 @@ const Analytics = () => {
             </div>
 
             <div className="mb-4 grid gap-3 sm:grid-cols-2">
-              <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category" className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-blue-500">
+              <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category" className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-emerald-500">
                 {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
               </select>
-              <select value={format} onChange={(e) => setFormat(e.target.value)} aria-label="Format" className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-blue-500">
+              <select value={format} onChange={(e) => setFormat(e.target.value)} aria-label="Format" className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-emerald-500">
                 {FORMATS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
               </select>
             </div>
 
             {board.state === "loading" ? (
-              <div className="flex min-h-52 items-center justify-center"><LoaderCircle className="h-7 w-7 animate-spin text-blue-600" /></div>
+              <div className="flex min-h-52 items-center justify-center"><LoaderCircle className="h-7 w-7 animate-spin text-emerald-600" /></div>
             ) : board.state === "error" ? (
               <div className="flex min-h-52 flex-col items-center justify-center text-center">
                 <p className="text-sm text-red-600">{board.error}</p>
-                <button type="button" onClick={loadBoard} className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-blue-600"><RefreshCw className="h-4 w-4" />Retry</button>
+                <button type="button" onClick={loadBoard} className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-emerald-600"><RefreshCw className="h-4 w-4" />Retry</button>
               </div>
             ) : board.rows.length === 0 ? (
               <p className="flex min-h-52 items-center justify-center text-sm text-slate-500">No players match this selection.</p>
@@ -373,13 +393,13 @@ const Analytics = () => {
                   return (
                     <li key={row.playerId}>
                       <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
-                        <Link to={`/players/${encodeURIComponent(row.playerId)}`} className="truncate font-semibold text-slate-800 hover:text-blue-600">
+                        <Link to={`/players/${encodeURIComponent(row.playerId)}`} className="truncate font-semibold text-slate-800 hover:text-emerald-600">
                           {i + 1}. {row.playerName}
                         </Link>
                         <span className="shrink-0 font-bold tabular-nums text-slate-900">{fmt(value)}</span>
                       </div>
                       <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-                        <div className="h-full rounded-full bg-blue-500" style={{ width: `${Math.max(2, (value / maxValue) * 100)}%` }} />
+                        <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.max(2, (value / maxValue) * 100)}%` }} />
                       </div>
                     </li>
                   );
@@ -392,7 +412,7 @@ const Analytics = () => {
           </div>
 
           {/* Live matches */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-none">
             <div className="mb-5 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <Activity className="h-5 w-5 text-green-600" />
@@ -401,13 +421,13 @@ const Analytics = () => {
                   <p className="text-sm text-slate-500">Open a live match to run its predictions</p>
                 </div>
               </div>
-              <button type="button" onClick={loadMatches} className="inline-flex items-center gap-1 text-sm font-semibold text-blue-600 hover:text-blue-700">
+              <button type="button" onClick={loadMatches} className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-600 hover:text-emerald-700">
                 <RefreshCw className={`h-4 w-4 ${matches.state === "loading" ? "animate-spin" : ""}`} />Refresh
               </button>
             </div>
 
             {matches.state === "loading" ? (
-              <div className="flex min-h-52 items-center justify-center"><LoaderCircle className="h-7 w-7 animate-spin text-blue-600" /></div>
+              <div className="flex min-h-52 items-center justify-center"><LoaderCircle className="h-7 w-7 animate-spin text-emerald-600" /></div>
             ) : matches.state === "error" ? (
               <p className="flex min-h-52 items-center justify-center text-center text-sm text-red-600">{matches.error}</p>
             ) : liveMatches.length === 0 ? (
@@ -424,7 +444,7 @@ const Analytics = () => {
                       <p className="truncate text-sm font-semibold text-slate-800">{m.name || "Match"}</p>
                       <p className="mt-0.5 truncate text-xs text-slate-500">{m.status || "In play"}</p>
                     </div>
-                    <Link to={`/matches/${encodeURIComponent(matchId(m))}?tab=analytics`} className="shrink-0 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700">
+                    <Link to={`/matches/${encodeURIComponent(matchId(m))}?tab=analytics`} className="shrink-0 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700">
                       Predict
                     </Link>
                   </li>
@@ -440,11 +460,7 @@ const Analytics = () => {
           <div>
             <p className="font-bold">How to read the predictions</p>
             <p className="mt-1">
-              They are estimates from models trained on historical ball-by-ball data. The innings model explains about
-              70% of the variation (typical miss about 46 runs); the batter model about 55% (typical miss about 20
-              runs). Live matches lack career history and per-ball detail, so strong batters are probably
-              under-estimated. Bowler and wicket-risk models are not used on live matches for that reason.
-            </p>
+              Predictions depend on the available match data. A loaded model may still need player details that the live feed does not supply.</p>
           </div>
         </section>
       </div>

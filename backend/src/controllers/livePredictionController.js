@@ -1,5 +1,6 @@
 
 const axios = require("axios");
+const { trainingFormat } = require("../services/matchPredictionBuilder");
 
 const cricketApiService = require("../services/cricketApiService");
 const cricketNormalizer = require("../services/cricketNormalizer");
@@ -345,7 +346,35 @@ async function getLivePrediction(req, res) {
             scorecardError.message
           );
         }
-      } catch (matchError) {
+      } 
+catch (matchError) {
+
+        if(
+          matchError.code === "CRICKET_PROVIDER_COOLDOWN" &&
+          matchError.retryAfter
+        ){
+
+          res.set(
+            "Retry-After",
+            String(matchError.retryAfter)
+          );
+
+          return res.status(503).json({
+
+            success: false,
+
+            code: "CRICKET_PROVIDER_COOLDOWN",
+
+            message: matchError.message,
+
+            retryAfter: matchError.retryAfter,
+
+            predictionAvailable: false
+
+          });
+
+        }
+
         return res.status(502).json({
           success: false,
           message: "Unable to retrieve match information.",
@@ -693,7 +722,7 @@ async function getLivePrediction(req, res) {
       "batter.1": batterName,
     };
 
-    /* Run all six existing models */
+    /* Run eligible live models */
 
     const [
       inningsScoreResult,
@@ -704,7 +733,8 @@ async function getLivePrediction(req, res) {
       playerPerformanceResult,
     ] = await Promise.all([
       predictModel("innings_score", {
-        match_type: matchType,
+        match_type: trainingFormat(matchType, body.category || match.category)
+          || matchType,
         team,
         opposition,
         innings_number: inningsNumber,
@@ -721,7 +751,11 @@ async function getLivePrediction(req, res) {
 
       predictModel("batter_wicket_risk", batterWicketFeatures),
 
-      predictModel("bowler_runs", bowlerRunsFeatures),
+      {
+        success: false,
+        skipped: true,
+        reason: "Historical replay only"
+      },
 
       predictModel("bowler_wicket_risk", bowlerWicketFeatures),
 
@@ -831,7 +865,8 @@ async function getLivePrediction(req, res) {
 
         modelSummary: {
           successful: successfulModels,
-          total: 6,
+          total: 5,
+          skipped: 1,
         },
 
         generatedAt: new Date().toISOString(),

@@ -104,6 +104,7 @@ app.use("/api/auth", passwordResetRoutes);
  * User
  */
 app.use("/api/user", userRoutes);
+app.use("/api/admin", require("./routes/adminRoutes"));
 
 /*
  * Player statistics

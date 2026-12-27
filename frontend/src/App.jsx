@@ -1,3 +1,4 @@
+import { InboxProvider } from "./context/InboxContext";
 
 import { BrowserRouter } from "react-router-dom";
 
@@ -17,7 +18,7 @@ function App() {
       <AuthProvider>
         <ThemeProvider>
           <LanguageProvider>
-            <AppProvider>
+            <AppProvider><InboxProvider>
               <div className="min-h-screen bg-white text-slate-900">
                 <Navbar />
 
@@ -28,7 +29,7 @@ function App() {
                 {/* Floating AI assistant on every page */}
                 <GlobalAssistant />
               </div>
-            </AppProvider>
+            </InboxProvider></AppProvider>
           </LanguageProvider>
         </ThemeProvider>
       </AuthProvider>

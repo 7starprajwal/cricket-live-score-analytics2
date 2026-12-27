@@ -70,6 +70,7 @@ export default function Home() {
     refreshing,
     error,
     notice,
+    feedPaused,
     updatedAt,
     refresh,
   } = useMatchFeed();
@@ -101,14 +102,17 @@ export default function Home() {
   }, [annotated, category]);
 
   const initialLoading = loading && matches.length === 0;
-  const degraded = Boolean(notice || error);
+  const degraded = feedPaused;
 
   // The "Needs refresh" tab only exists when there is something in it.
   const visibleTabs = TABS.filter(
-    (item) => item.value !== "review" || counts.status.review > 0
+    (item) => (item.value !== "review" || counts.status.review > 0) &&
+      !(item.value === "live" && degraded && !sections.live.length && sections.review.length)
   );
   const activeTab =
-    visibleTabs.find((item) => item.value === tab) || visibleTabs[0];
+    visibleTabs.find((item) => item.value === (
+      tab === "live" && degraded && !sections.live.length && sections.review.length ? "review" : tab
+    )) || visibleTabs[0];
   const activeMatches = sections[activeTab.value] || [];
 
   const selectTab = (value, scroll = false) => {
@@ -127,167 +131,92 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-white text-slate-900">
-      <section className="border-b border-slate-200 bg-slate-50">
-        <div className="mx-auto grid max-w-7xl gap-10 px-5 py-12 sm:px-8 lg:grid-cols-[1.4fr_0.8fr] lg:py-20">
-          <div className="flex flex-col justify-center">
-            <div className="mb-5 flex items-center gap-2 text-xs font-bold tracking-widest text-emerald-700">
-              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500" />
-              YOUR CRICKET CENTER
-            </div>
+      
+      {/* CRICKET UI 6P */}
 
-            <h1 className="max-w-3xl text-4xl font-black leading-tight tracking-tight text-slate-950 sm:text-5xl lg:text-6xl">
-              Every match.
-              <span className="block text-emerald-600">
-                Every run. Every moment.
-              </span>
+      <section
+        className="bg-slate-950 text-white"
+        style={{
+          backgroundImage:
+            "radial-gradient(ellipse at 85% 120%, #065f55, transparent 65%)"
+        }}
+      >
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5 px-5 py-7 sm:px-8 sm:py-10">
+
+          <div>
+
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              Match centre
             </h1>
 
-            <p className="mt-5 max-w-xl text-base leading-7 text-slate-600">
-              Follow cricket scores, explore match results, compare players,
-              and discover data-driven cricket insights in one place.
+            <p
+              className="mt-2 text-sm text-slate-300"
+              role="status"
+            >
+
+              {initialLoading
+                ? "Loading matches..."
+                : degraded
+                ? "Showing saved scores"
+                : counts.status.all + " matches"}
+
+              {updatedAt &&
+                " / Checked " +
+                updatedAt.toLocaleTimeString(
+                  "en-IN",
+                  {
+                    hour: "2-digit",
+                    minute: "2-digit"
+                  }
+                )
+              }
+
             </p>
 
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Link
-                to="/live"
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-700"
-              >
-                Explore live scores
-                <ChevronRight size={17} />
-              </Link>
-
-              <Link
-                to="/analytics"
-                className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-100"
-              >
-                View analytics
-              </Link>
-            </div>
           </div>
 
-          <div className="flex items-center">
-            <div className="w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-5">
-                <span className="text-xs font-bold tracking-widest text-slate-400">
-                  MATCH CENTER
-                </span>
+          <div className="flex flex-wrap items-center gap-5 text-sm font-semibold">
 
-                <span
-                  className={`flex items-center gap-2 text-xs font-bold ${
-                    degraded ? "text-amber-700" : "text-emerald-700"
-                  }`}
-                >
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      degraded ? "bg-amber-500" : "bg-emerald-500"
-                    }`}
-                  />
-                  {degraded ? "DEGRADED" : "CONNECTED"}
-                </span>
-              </div>
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={refreshing || initialLoading}
+              className="flex items-center gap-2 py-3 text-emerald-100 transition hover:text-white disabled:opacity-60"
+            >
 
-              <p className="mt-6 text-sm font-medium text-slate-500">
-                Matches received
-              </p>
+              <RefreshCw
+                size={16}
+                className={
+                  refreshing ? "animate-spin" : ""
+                }
+              />
 
-              <p className="mt-1 text-4xl font-black text-slate-950">
-                {initialLoading ? "—" : counts.status.all}
-              </p>
+              {refreshing
+                ? "Refreshing..."
+                : "Refresh"}
 
-              <div className="mt-6 grid grid-cols-3 gap-2">
-                <SummaryCount
-                  label="Live"
-                  value={counts.status.live}
-                  active={activeTab.value === "live"}
-                  onClick={() => selectTab("live", true)}
-                />
-                <SummaryCount
-                  label="Upcoming"
-                  value={counts.status.upcoming}
-                  active={activeTab.value === "upcoming"}
-                  onClick={() => selectTab("upcoming", true)}
-                />
-                <SummaryCount
-                  label="Results"
-                  value={counts.status.completed}
-                  active={activeTab.value === "completed"}
-                  onClick={() => selectTab("completed", true)}
-                />
-              </div>
+            </button>
 
-              {counts.status.review > 0 && (
-                <button
-                  type="button"
-                  onClick={() => selectTab("review", true)}
-                  className="mt-3 text-left text-xs text-amber-700 underline-offset-2 hover:underline"
-                >
-                  {counts.status.review} match
-                  {counts.status.review === 1 ? "" : "es"} could not be
-                  verified as current.
-                </button>
-              )}
+            <Link
+              to="/ai"
+              className="flex items-center gap-2 rounded-full bg-emerald-300 px-5 py-3 text-slate-950 transition hover:bg-emerald-200"
+            >
 
-              {updatedAt && (
-                <p className="mt-3 text-xs text-slate-400">
-                  Updated {updatedAt.toLocaleTimeString()}
-                </p>
-              )}
+              <Activity size={17} />
 
-              <button
-                type="button"
-                onClick={refresh}
-                disabled={refreshing}
-                className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 hover:text-emerald-800 disabled:opacity-50"
-              >
-                <RefreshCw
-                  size={15}
-                  className={refreshing ? "animate-spin" : ""}
-                />
-                {refreshing ? "Refreshing..." : "Refresh scores"}
-              </button>
-            </div>
+              Ask Cricket AI
+
+            </Link>
+
           </div>
-        </div>
-      </section>
 
-      <section className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
-        <SectionHeading
-          eyebrow="EXPLORE"
-          title="Your cricket center"
-          description="Everything you need, in one place."
-        />
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <FeatureCard
-            icon={<Activity size={21} />}
-            title="Live scores"
-            description="Follow ongoing matches and scores."
-            to="/live"
-          />
-          <FeatureCard
-            icon={<Trophy size={21} />}
-            title="Match center"
-            description="Explore scorecards and match details."
-            to="/matches"
-          />
-          <FeatureCard
-            icon={<Users size={21} />}
-            title="Players"
-            description="Explore player statistics and comparisons."
-            to="/players"
-          />
-          <FeatureCard
-            icon={<BarChart3 size={21} />}
-            title="Analytics"
-            description="Discover insights powered by data."
-            to="/analytics"
-          />
         </div>
+
       </section>
 
       <section
         ref={matchesRef}
-        className="mx-auto max-w-7xl scroll-mt-24 space-y-6 px-5 pb-16 sm:px-8"
+        className="mx-auto max-w-7xl scroll-mt-24 pt-6 space-y-4 px-5 pb-16 sm:px-8"
       >
         <MatchCategoryFilter
           value={category}
@@ -342,7 +271,7 @@ export default function Home() {
                     : "border border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700"
                 }`}
               >
-                {item.value === "live" && (
+                {item.value === "live" && !degraded && (
                   <span
                     className={`h-2 w-2 rounded-full ${
                       counts.status.live > 0
@@ -351,7 +280,9 @@ export default function Home() {
                     }`}
                   />
                 )}
-                {item.label}
+                {degraded && item.value === "live"
+                  ? "Last known live"
+                  : item.label}
                 <span
                   className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${
                     selected
@@ -367,7 +298,7 @@ export default function Home() {
         </div>
 
         {initialLoading ? (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="divide-y divide-slate-200">
             {[1, 2, 3].map((item) => (
               <div
                 key={item}
@@ -376,14 +307,24 @@ export default function Home() {
             ))}
           </div>
         ) : (
-          <section role="tabpanel" aria-label={activeTab.title}>
+          <section role="tabpanel" aria-label={
+              degraded && activeTab.value === "live"
+                ? "Previously live matches"
+                : activeTab.title
+            }>
             <div className="mb-5 flex items-end justify-between gap-4">
               <div>
                 <p className="text-xs font-bold tracking-widest text-emerald-700">
-                  {activeTab.eyebrow}
+                  {activeTab.value === "live"
+                    ? degraded
+                      ? "LAST AVAILABLE UPDATE"
+                      : "IN PROGRESS"
+                    : activeTab.eyebrow}
                 </p>
                 <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">
-                  {activeTab.title}{" "}
+                  {degraded && activeTab.value === "live"
+                    ? "Previously live matches"
+                    : activeTab.title}{" "}
                   <span className="text-slate-400">
                     ({activeMatches.length})
                   </span>
@@ -400,13 +341,27 @@ export default function Home() {
 
             {activeMatches.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-9 text-center text-sm text-slate-500">
-                {activeTab.empty}
+                {degraded && activeTab.value === "live"
+                  ? "Live scores cannot be verified right now. The feed will be checked again automatically."
+                  : activeTab.empty}
               </div>
             ) : (
               <>
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0 [&>*]:rounded-2xl [&>*]:border [&>*]:border-slate-200 [&>*]:shadow-sm [&>*:hover]:border-emerald-400">
                   {activeMatches.slice(0, visible).map((match) => (
-                    <MatchSummaryCard key={getMatchId(match)} match={match} />
+                    <MatchSummaryCard feedNoticeVisible={Boolean(notice)}
+                      key={getMatchId(match)}
+                      match={
+                        degraded && match.liveState === "live"
+                          ? {
+                              ...match,
+                              liveState: "stale",
+                              liveReason:
+                                "Stored score. Live updates are temporarily unavailable."
+                            }
+                          : match
+                      }
+                    />
                   ))}
                 </div>
 

@@ -1,5 +1,5 @@
+import { Link } from "react-router-dom";
 import {
-  Camera,
   CheckCircle2,
   Globe2,
   LogOut,
@@ -10,11 +10,13 @@ import {
   User,
   UserCircle2,
 } from "lucide-react";
+import { updatePreferences } from "../../services/authService";
+import { setStoredUser, getAccessToken } from "../../utils/storage";
 import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 
 const Profile = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, setUser } = useAuth();
 
   const [name, setName] = useState(user?.name || "");
   const [language, setLanguage] = useState(
@@ -39,21 +41,26 @@ const Profile = () => {
     .slice(0, 2)
     .toUpperCase();
 
+  const [problem, setProblem] = useState("");
   const handleSave = async () => {
+    const token = getAccessToken();
+    setProblem("");
     setSaving(true);
     setSaved(false);
 
     try {
-      /*
-       * Profile preferences will be connected to the backend here.
-       * Cloudinary profile image upload will also be connected here.
-       */
-
-      await new Promise((resolve) =>
-        setTimeout(resolve, 500)
-      );
-
+      const response = await updatePreferences({ name: name.trim(), theme, accentColor, language });
+      if (!token || getAccessToken() !== token) return;
+      const account = response?.data?.user;
+      if (!response?.success || !account || account.name !== name.trim()) {
+        throw new Error("Could not confirm your changes. Check the backend.");
+      }
+      setStoredUser(account);
+      setUser(account);
+      setName(account.name);
       setSaved(true);
+    } catch (error) {
+      setProblem(error.response?.data?.message || error.message);
     } finally {
       setSaving(false);
     }
@@ -68,16 +75,16 @@ const Profile = () => {
   };
 
   return (
-    <main className="min-h-[calc(100vh-160px)] bg-slate-50">
+    <main onChange={() => { setSaved(false); setProblem(""); }} className="min-h-[calc(100vh-160px)] bg-slate-50">
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
 
         {/* Header */}
         <div className="mb-8">
 
           <div className="mb-2 flex items-center gap-2">
-            <UserCircle2 className="h-6 w-6 text-blue-600" />
+            <UserCircle2 className="h-6 w-6 text-emerald-700" />
 
-            <span className="text-sm font-semibold uppercase tracking-wider text-blue-600">
+            <span className="text-sm font-semibold uppercase tracking-wider text-emerald-700">
               Account
             </span>
           </div>
@@ -102,17 +109,9 @@ const Profile = () => {
               {/* Profile Image */}
               <div className="relative">
 
-                <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-3xl font-bold text-white ring-4 ring-blue-50">
+                <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-teal-800 text-3xl font-bold text-white ring-4 ring-blue-50">
                   {initials}
                 </div>
-
-                <button
-                  type="button"
-                  className="absolute bottom-1 right-1 flex h-10 w-10 items-center justify-center rounded-full border-4 border-white bg-blue-600 text-white shadow-md transition hover:bg-blue-700"
-                  title="Change profile photo"
-                >
-                  <Camera className="h-4 w-4" />
-                </button>
 
               </div>
 
@@ -184,7 +183,9 @@ const Profile = () => {
 
             </div>
 
+            {user?.role === "admin" && <Link className="mt-5 block rounded-xl bg-slate-900 p-3 text-center font-semibold text-white" to="/admin">Open admin dashboard</Link>}
             {/* Logout */}
+            <Link className="my-3 block text-center font-semibold text-emerald-700" to="/profile/favorites">My favorites</Link>
             <button
               type="button"
               onClick={handleLogout}
@@ -204,7 +205,7 @@ const Profile = () => {
               <div className="flex items-center gap-3">
 
                 <div className="rounded-xl bg-blue-50 p-3">
-                  <User className="h-5 w-5 text-blue-600" />
+                  <User className="h-5 w-5 text-emerald-700" />
                 </div>
 
                 <div>
@@ -236,7 +237,7 @@ const Profile = () => {
 
                   <input
                     type="text"
-                    value={name}
+                    disabled={saving} maxLength={80} value={name}
                     onChange={(event) =>
                       setName(event.target.value)
                     }
@@ -305,7 +306,7 @@ const Profile = () => {
                     Theme
                   </label>
 
-                  <select
+                  <select disabled={saving}
                     value={theme}
                     onChange={(event) =>
                       setTheme(event.target.value)
@@ -334,7 +335,7 @@ const Profile = () => {
 
                     <Globe2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
 
-                    <select
+                    <select disabled={saving}
                       value={language}
                       onChange={(event) =>
                         setLanguage(event.target.value)
@@ -393,10 +394,10 @@ const Profile = () => {
                     },
                   ].map((color) => (
                     <button
-                      key={color.name}
+                      key={color.name} aria-label={color.name} aria-pressed={accentColor === color.name} disabled={saving}
                       type="button"
                       onClick={() =>
-                        setAccentColor(color.name)
+                        (setSaved(false), setAccentColor(color.name))
                       }
                       className={`flex h-10 w-10 items-center justify-center rounded-full ${color.className} ring-offset-2 transition ${
                         accentColor === color.name
@@ -439,7 +440,7 @@ const Profile = () => {
 
                   <a
                     href="/forgot-password"
-                    className="mt-3 inline-block text-sm font-semibold text-blue-600 hover:text-blue-700"
+                    className="mt-3 inline-block text-sm font-semibold text-emerald-700 hover:text-blue-700"
                   >
                     Change or reset password
                   </a>
@@ -453,6 +454,7 @@ const Profile = () => {
             {/* Save */}
             <div className="mt-7 flex flex-col gap-3 border-t border-slate-100 pt-6 sm:flex-row sm:items-center sm:justify-end">
 
+              {problem && <p role="alert" className="text-sm text-red-700">{problem}</p>}
               {saved && (
                 <span className="inline-flex items-center justify-center gap-2 text-sm font-semibold text-green-600">
                   <CheckCircle2 className="h-4 w-4" />
@@ -464,7 +466,7 @@ const Profile = () => {
                 type="button"
                 onClick={handleSave}
                 disabled={saving}
-                className="rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-xl bg-emerald-700 px-6 py-3 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {saving
                   ? "Saving..."
@@ -476,31 +478,6 @@ const Profile = () => {
           </section>
 
         </div>
-
-        {/* Cloudinary Notice */}
-        <section className="mt-6 rounded-2xl border border-blue-100 bg-blue-50 p-5">
-
-          <div className="flex items-start gap-3">
-
-            <Camera className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
-
-            <div>
-
-              <h3 className="font-bold text-blue-900">
-                Profile Photo
-              </h3>
-
-              <p className="mt-1 text-sm leading-6 text-blue-800">
-                Profile images will be stored through Cloudinary.
-                The uploaded image URL will be saved with the user's
-                profile instead of storing the image directly in MongoDB.
-              </p>
-
-            </div>
-
-          </div>
-
-        </section>
 
       </div>
     </main>

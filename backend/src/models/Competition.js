@@ -1,5 +1,10 @@
 const mongoose = require("mongoose");
 
+const {
+  COMPETITION_COLLECTION,
+} = require("../config/competitionCollections");
+
+
 const competitionSchema = new mongoose.Schema(
   {
     competitionId: {
@@ -25,7 +30,7 @@ const competitionSchema = new mongoose.Schema(
 
     format: {
       type: String,
-      enum: ["test", "odi", "t20", "unknown"],
+      enum: ["test", "odi", "t20", "mdm", "unknown"],
       default: "unknown",
       index: true,
     },
@@ -93,13 +98,9 @@ competitionSchema.index({
   name: 1,
 });
 
-competitionSchema.index({
-  season: 1,
-});
 
-competitionSchema.index({
-  format: 1,
-});
+
+
 
 competitionSchema.index({
   name: 1,
@@ -108,6 +109,10 @@ competitionSchema.index({
 
 const Competition =
   mongoose.models.Competition ||
-  mongoose.model("Competition", competitionSchema);
+  mongoose.model(
+    "Competition",
+    competitionSchema,
+    COMPETITION_COLLECTION
+  );
 
 module.exports = Competition;

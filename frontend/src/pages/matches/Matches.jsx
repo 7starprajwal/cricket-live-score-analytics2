@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   AlertCircle,
   CalendarDays,
@@ -34,12 +34,13 @@ const SUMMARY_CARDS = [
 ];
 
 const Matches = () => {
-  const [search, setSearch] = useState("");
+  const { search: params } = useLocation();
+  const [search, setSearch] = useState(() => new URLSearchParams(params).get("q") || "");
   const [format, setFormat] = useState("all");
   const [status, setStatus] = useState("all");
   const [category, setCategory] = useState("all");
 
-  const { matches, loading, refreshing, error, notice, updatedAt, refresh } =
+  const { matches, loading, refreshing, error, notice, feedPaused, updatedAt, refresh } =
     useMatchFeed({ autoRefresh: false });
 
   const annotated = useMemo(
@@ -138,12 +139,12 @@ const Matches = () => {
               }`}
             >
               <p className={`text-sm font-semibold ${item.text}`}>
-                {item.label}
+                {feedPaused && item.value === "live" ? "Last known live" : item.label}
               </p>
               <p className={`mt-2 text-3xl font-bold ${item.big}`}>
                 {initialLoading ? "—" : counts.status[item.value]}
               </p>
-              <p className={`mt-1 text-xs ${item.text}`}>{item.note}</p>
+              <p className={`mt-1 text-xs ${item.text}`}>{feedPaused && item.value === "live" ? "Saved scores" : item.note}</p>
             </button>
           ))}
         </section>
@@ -190,7 +191,7 @@ const Matches = () => {
             >
               {STATUS_FILTERS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label} ({counts.status[option.value]})
+                  {feedPaused && option.value === "live" ? "Last known live" : option.label} ({counts.status[option.value]})
                 </option>
               ))}
             </select>
@@ -258,7 +259,7 @@ const Matches = () => {
             <div className="divide-y divide-slate-100">
               {filtered.map((match) => {
                 const parts = getTeamScores(match);
-                const meta = STATE_META[match.liveState] || STATE_META.unknown;
+                const meta = STATE_META[feedPaused && match.liveState === "live" ? "stale" : match.liveState] || STATE_META.unknown;
                 const international = match.category === "international";
 
                 return (
@@ -313,7 +314,7 @@ const Matches = () => {
                                 {entry.name}
                               </p>
                               <p className="mt-1 text-sm text-slate-600">
-                                {getTeamScoreText(entry, parts, match.liveState) ||
+                                {getTeamScoreText(entry, parts, feedPaused && match.liveState === "live" ? "stale" : match.liveState) ||
                                   "Not started"}
                               </p>
                             </div>

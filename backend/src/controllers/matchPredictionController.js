@@ -3,13 +3,13 @@
 const mlService = require("../services/mlService");
 const builder = require("../services/matchPredictionBuilder");
 
-// Copied from the saved evaluation (test set, later matches than training).
+// Innings evaluation used a random split by match, with a current-score floor.
 const METRICS = {
   innings: {
-    testR2: 0.7018,
-    testMae: 45.55,
-    testRmse: 66.56,
-    source: "ML service /models, test set",
+    testR2: 0.7274,
+    testMae: 43.31,
+    testRmse: 63.64,
+    source: "Histogram boosting, all formats, held-out over snapshots with score floor",
   },
   batter: {
     testR2: 0.552,
@@ -53,7 +53,7 @@ async function runModel(predictFn, features) {
       return { ok: false, error: "The ML service returned no valid prediction." };
     }
 
-    return { ok: true, value };
+    return { ok: true, value, adjusted: result.adjusted === true };
   } catch (error) {
     return { ok: false, error: error.message };
   }
@@ -149,7 +149,7 @@ async function getMatchPrediction(req, res) {
         currentWickets: Number(input.state.wickets),
         currentOvers: String(input.state.overs),
         projectedScore: projected.value,
-        adjusted: projected.adjusted,
+        adjusted: result.adjusted || projected.adjusted,
         typicalError: METRICS.innings.testMae,
         metrics: METRICS.innings,
         inputs: {
@@ -206,6 +206,7 @@ async function getMatchPrediction(req, res) {
       innings,
       batters: batterResults,
       notes: [
+        "Innings errors are pooled across formats at completed overs. Mid-over predictions and missing recent stats were not separately evaluated.",
         "These are model estimates, not match facts.",
         "The batter model ignores the match format, team, venue and the batter's name (identical predictions were observed when they changed). It uses the score state and career-history inputs.",
         "The batter's career history is not available from the live provider, so those inputs are 0. Strong batters are probably underestimated.",
